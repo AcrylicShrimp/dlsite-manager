@@ -12,12 +12,15 @@ handwritten stored ZIP headers, fixed timestamps, and `hello` payloads:
 
 - `cp932.zip`: unflagged CP932 names, including 0x5C trail bytes and an
   extensionless `表` file (must not be misclassified as a directory).
-- `unflagged-utf8.zip`: valid UTF-8 without its flag; these bytes are invalid
-  CP932 and must fail under the explicit CP932-only policy for unlabeled names.
+- `unflagged-utf8.zip`: unmarked UTF-8 that cannot decode as CP932.
+- `utf8-late.zip`: the second name resolves a shared ambiguous directory.
+- `ambiguous.zip`: unmarked bytes retain CP932 beside marked UTF-8.
+- `mixed-encodings.zip`: opposing unmarked votes must reject the archive.
+- `utf8-traversal.zip`: a UTF-8-only path must still pass path validation.
 - `unicode-path.zip`: a CRC-valid Unicode Path extra field overrides a
   different CP932 header name.
 - `invalid-filename.zip`: a valid entry followed by an incomplete CP932 lead
-  byte, testing error cleanup after partial staging.
+  byte, testing rejection before payload extraction.
 - `invalid-flagged-utf8.zip`: CP932 bytes falsely marked UTF-8; explicit
   UTF-8 must fail strictly rather than falling back.
 - `cp932-{traversal,backslash,absolute}.zip`: valid CP932 names containing

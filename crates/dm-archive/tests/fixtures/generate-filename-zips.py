@@ -48,3 +48,14 @@ name = "正しい名前.txt".encode()
 payload = b"\x01" + struct.pack("<I", zlib.crc32(raw)) + name
 extra = struct.pack("<HH", 0x7075, len(payload)) + payload
 write_zip("unicode-path.zip", [(raw, 0, extra)])
+
+# The first path works in either encoding. Only the second resolves the shared prefix.
+write_zip("utf8-late.zip", [(name.encode(), 0, b"") for name in (
+    "©/first.txt", "©/日本語.txt"
+)])
+# A marked name must not influence ambiguous unmarked bytes.
+write_zip("ambiguous.zip", [("©.txt".encode(), 0, b""), ("日本語.txt".encode(), 0x800, b"")])
+write_zip("mixed-encodings.zip", [
+    ("表.txt".encode("cp932"), 0, b""), ("日本語.txt".encode(), 0, b"")
+])
+write_zip("utf8-traversal.zip", [("../日本語.txt".encode(), 0, b"")])

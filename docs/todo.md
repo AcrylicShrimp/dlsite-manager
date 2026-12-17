@@ -1,7 +1,7 @@
 # Next steps
 
 - [4.0.0](releases/4.0.0.md) publication is on hold by maintainer request.
-  Tag f076fc4 was pushed before the ZIP experiment. Main/release CI passed.
+  Tag f076fc4 predates the ZIP fix. Main/release CI passed.
   Confirm release scope before publishing or replacing the tag. Keep #53 open
   with in-review and ask reporters to retest when a release is available.
 
@@ -14,9 +14,9 @@
   Retest the integrated UI on Windows and Linux before release. Archive
   downloads continue to use v3, including split and serial cases.
 
-- [ZIP encoding experiment](designs/2026-11-15.00-zip-filename-encoding.md)
-  classifies the private sample as UTF-8-only. Collect independently labeled
-  ambiguous examples before evaluating a predictor. Extraction is unchanged.
+- [ZIP filename detection](designs/2026-11-15.00-zip-filename-encoding.md)
+  now drives extraction. Rebuild before shipping this fix. Keep collecting
+  independently labeled ambiguous examples for any future language predictor.
 
 - Issue #50 shipped in stable 3.6.0: ZIP filenames honor explicit Unicode information;
   unlabeled names use strict CP932 directly; undecodable names fail without CP437 fallback. Synthetic

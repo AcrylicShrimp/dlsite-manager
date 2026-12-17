@@ -1501,3 +1501,19 @@
   the example against the local sample and five fixtures, cargo clippy
   --locked -p dm-archive --example probe_zip_names -- -D warnings,
   cargo fmt --all --check and git diff --check. No release changes.
+
+## 2026-12-17 — Apply ZIP filename detection (#50)
+
+- Shared the probe's strict archive-wide UTF-8/CP932 classification with
+  dm-archive extraction. Preserve explicit Unicode, prefer CP932 on ties
+  and reject conflicting or invalid entries before payload extraction.
+  Added synthetic late evidence, ambiguity, conflict and traversal fixtures.
+- A temporary helper ran extract_single_zip on the original private sample
+  with remove_sources=false and flatten_single_root=false. All 29 entries
+  were verified, including 23 files (5,038,629,374 bytes) checked against
+  UTF-8 paths, sizes and CRC32. The source was preserved and temporary output
+  removed. No private material committed.
+- Passed cargo test --locked -p dm-archive --all-targets, cargo test --locked
+  --workspace (216 tests), cargo clippy --locked --workspace --all-targets
+  -- -D warnings, cargo fmt --all --check and git diff --check. Release
+  publication remains paused. The existing v4.0.0 tag predates this change.

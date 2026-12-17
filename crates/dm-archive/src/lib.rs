@@ -5,6 +5,9 @@ use std::{
 };
 use zip::read::HasZipMetadata;
 
+mod zip_names;
+pub use zip_names::{inspect_zip_names, ZipNameReport, ZipNameVerdict};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArchiveExtractOptions {
     pub flatten_single_root: bool,
@@ -38,7 +41,7 @@ pub enum ArchiveError {
     #[error("unsafe archive entry path: {entry}")]
     UnsafeArchiveEntry { entry: String },
     #[error(
-        "ZIP entry filename is invalid for its declared Unicode encoding or assumed Shift-JIS"
+        "ZIP filenames have invalid Unicode metadata or no consistent UTF-8 or CP932 encoding"
     )]
     InvalidZipEntryEncoding,
     #[error("archive extraction target already exists: {path}")]
@@ -302,9 +305,26 @@ fn extract_single_zip_inner(
     let archive_file = fs::File::open(archive)?;
     let mut zip = zip::ZipArchive::new(archive_file)?;
 
+    // Decide before writing any files. A later name may disambiguate an
+    // earlier directory, so a per-entry fallback could split the same path.
+    let unmarked_utf8 = match zip_names::scan(&mut zip)?.verdict() {
+        ZipNameVerdict::Utf8 => true,
+        ZipNameVerdict::Cp932 | ZipNameVerdict::Ambiguous | ZipNameVerdict::NoInferenceNeeded => {
+            false
+        }
+        ZipNameVerdict::Conflict
+        | ZipNameVerdict::Unsupported
+        | ZipNameVerdict::InvalidDeclaration => {
+            return Err(ArchiveError::InvalidZipEntryEncoding);
+        }
+    };
+
     for index in 0..zip.len() {
         let mut entry = zip.by_index(index)?;
-        let entry_name = zip_entry_name(entry.name_raw(), entry.get_metadata().is_utf8)?;
+        let entry_name = zip_entry_name(
+            entry.name_raw(),
+            entry.get_metadata().is_utf8 || unmarked_utf8,
+        )?;
         let entry_path = safe_archive_entry_path(staging_dir, &entry_name)?;
 
         if entry_name.ends_with('/') {
@@ -346,7 +366,6 @@ fn zip_entry_name(raw: &[u8], is_utf8: bool) -> Result<Cow<'_, str>> {
             .map(Cow::Borrowed)
             .map_err(|_| ArchiveError::InvalidZipEntryEncoding);
     }
-    // Unlabeled Japanese Windows filenames are CP932. Do not guess or fall back.
     encoding_rs::SHIFT_JIS
         .decode_without_bom_handling_and_without_replacement(raw)
         .ok_or(ArchiveError::InvalidZipEntryEncoding)
@@ -600,6 +619,9 @@ mod tests {
                 ],
             ),
             ("unicode-path.zip", vec!["正しい名前.txt"]),
+            ("unflagged-utf8.zip", vec!["日本語.txt"]),
+            ("utf8-late.zip", vec!["©/first.txt", "©/日本語.txt"]),
+            ("ambiguous.zip", vec!["ﾂｩ.txt", "日本語.txt"]),
         ] {
             let dir = test_dir("filename-decoding");
             let archive = dir.join("input.zip");
@@ -637,7 +659,8 @@ mod tests {
         for (fixture, encoding_error) in [
             ("invalid-filename.zip", true),
             ("invalid-flagged-utf8.zip", true),
-            ("unflagged-utf8.zip", true),
+            ("mixed-encodings.zip", true),
+            ("utf8-traversal.zip", false),
             ("cp932-traversal.zip", false),
             ("cp932-backslash.zip", false),
             ("cp932-absolute.zip", false),
@@ -674,7 +697,7 @@ mod tests {
     }
 
     #[test]
-    fn unflagged_names_use_cp932_even_when_valid_utf8() {
+    fn ambiguous_bytes_decode_according_to_the_selected_encoding() {
         // The same bytes are © in UTF-8 and two halfwidth characters in CP932.
         assert_eq!(zip_entry_name(b"\xc2\xa9", false).unwrap(), "ﾂｩ");
         assert_eq!(zip_entry_name(b"\xc2\xa9", true).unwrap(), "©");
