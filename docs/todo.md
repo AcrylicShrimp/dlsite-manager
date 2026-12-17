@@ -1,8 +1,9 @@
 # Next steps
 
-- [4.0.0](releases/4.0.0.md) is prepared for stable publication. Verify CI,
-  release assets, signatures and the public updater manifest before marking
-  publication complete. Leave #53 open with in-review for reporter testing.
+- [4.0.0](releases/4.0.0.md) publication is on hold by maintainer request.
+  Tag f076fc4 was pushed before the ZIP experiment. Main/release CI passed.
+  Confirm release scope before publishing or replacing the tag. Keep #53 open
+  with in-review and ask reporters to retest when a release is available.
 
 - [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — the maintainer
   confirmed Windows sign-in and a real download in the integrated app.
@@ -13,9 +14,9 @@
   Retest the integrated UI on Windows and Linux before release. Archive
   downloads continue to use v3, including split and serial cases.
 
-- Deferred ZIP investigation — a downloaded archive failed strict filename
-  decoding. Use the local test-bin/ sample later to check the Unicode metadata
-  and raw names before reconsidering the CP932 policy. Keep the archive private.
+- [ZIP encoding experiment](designs/2026-11-15.00-zip-filename-encoding.md)
+  classifies the private sample as UTF-8-only. Collect independently labeled
+  ambiguous examples before evaluating a predictor. Extraction is unchanged.
 
 - Issue #50 shipped in stable 3.6.0: ZIP filenames honor explicit Unicode information;
   unlabeled names use strict CP932 directly; undecodable names fail without CP437 fallback. Synthetic

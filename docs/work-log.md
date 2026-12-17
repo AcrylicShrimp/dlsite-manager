@@ -1490,3 +1490,14 @@
 - Local cargo fmt --all --check, cargo test --workspace --locked (214 tests),
   cargo clippy --workspace --all-targets --locked -- -D warnings, pnpm check,
   pnpm test (19 tests), pnpm build and git diff --check passed.
+
+## 2026-12-17 — ZIP filename research (#50)
+
+- Held 4.0.0 publication per maintainer request. Added the read-only
+  dm-archive example probe_zip_names, separate from extraction. All 29
+  private sample entries were unmarked and valid only as UTF-8 among the
+  two candidates. No private names or data were added to fixtures.
+- Ran cargo test --locked -p dm-archive --example probe_zip_names (2 passed),
+  the example against the local sample and five fixtures, cargo clippy
+  --locked -p dm-archive --example probe_zip_names -- -D warnings,
+  cargo fmt --all --check and git diff --check. No release changes.
