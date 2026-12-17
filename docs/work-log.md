@@ -1432,3 +1432,6 @@
 - The maintainer confirmed Windows sign-in and a real download on the
   integrated WebView branch. This exercises the required Play customer ID
   check. Updated docs/todo.md and ran git diff --check (docs only).
+- Deferred the reported ZIP decoding failure at the maintainer's request.
+  Ignored /test-bin/ and verified with git check-ignore and git diff --check.
+  No archive inspection or extraction performed.

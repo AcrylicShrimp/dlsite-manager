@@ -7,6 +7,10 @@
 - For the next slice, compare Play v4 count, sales, works and signed downloads with v3.
   Keep versioned purchase and download APIs on v3 for this login change.
 
+- Deferred ZIP investigation — a downloaded archive failed strict filename
+  decoding. Use the local test-bin/ sample later to check the Unicode metadata
+  and raw names before reconsidering the CP932 policy. Keep the archive private.
+
 - Issue #50 shipped in stable 3.6.0: ZIP filenames honor explicit Unicode information;
   unlabeled names use strict CP932 directly; undecodable names fail without CP437 fallback. Synthetic
   extraction, encoding-error cleanup and decoded-path safety regressions pass.
