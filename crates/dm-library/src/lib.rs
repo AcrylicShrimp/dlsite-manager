@@ -1,9 +1,8 @@
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
 use dm_api::{
-    ContentCount, ContentQuery, Credentials, DlsiteClient, DmApiError, DownloadFile, DownloadPlan,
-    LoginOutcome, PublicWork, Purchase, SerialNumber, SessionSnapshot, SessionStatus,
-    TwoFactorChallenge, Work, WorkId,
+    ContentCount, ContentQuery, DlsiteClient, DmApiError, DownloadFile, DownloadPlan, PublicWork,
+    Purchase, SerialNumber, SessionSnapshot, Work, WorkId,
 };
 use dm_credentials::{CredentialRef, CredentialStore, CredentialsError};
 use dm_download::{
@@ -37,9 +36,7 @@ mod auth;
 pub mod cover;
 mod finalization;
 use auth::acquire_login_lock;
-pub use auth::{
-    DlsiteAuthSource, TwoFactorPrompt, TwoFactorPromptRequest, TwoFactorPromptResponse,
-};
+pub use auth::{DlsiteAuthSource, WebLogin};
 
 #[derive(Debug, thiserror::Error)]
 pub enum LibraryError {
@@ -55,18 +52,8 @@ pub enum LibraryError {
     AccountNotFound(String),
     #[error("account is disabled: {0}")]
     AccountDisabled(String),
-    #[error("account has no login name: {0}")]
-    MissingLoginName(String),
-    #[error("account has no available password: {0}")]
-    MissingPassword(String),
-    #[error("two-factor verification is required but no prompt is available: {0}")]
-    TwoFactorPromptUnavailable(String),
-    #[error("two-factor verification was cancelled: {0}")]
-    TwoFactorCancelled(String),
-    #[error("two-factor verification timed out: {0}")]
-    TwoFactorTimedOut(String),
-    #[error("two-factor verification failed after {attempts} attempts: {account_id}")]
-    TwoFactorRejected { account_id: String, attempts: u32 },
+    #[error("{0}")]
+    Login(&'static str),
     #[error("sync was cancelled")]
     Cancelled,
     #[error("bulk download interrupted: {cause}")]
@@ -101,9 +88,7 @@ pub enum LibraryError {
 impl LibraryError {
     pub fn is_cancelled(&self) -> bool {
         match self {
-            Self::Cancelled
-            | Self::TwoFactorCancelled(_)
-            | Self::Download(dm_download::DownloadError::Cancelled) => true,
+            Self::Cancelled | Self::Download(dm_download::DownloadError::Cancelled) => true,
             Self::BulkInterrupted { cause, .. } => cause.is_cancelled(),
             Self::RetainedDownload { source, .. } => source.is_cancelled(),
             _ => false,
@@ -124,14 +109,7 @@ impl LibraryError {
             Self::SyncSource(_) => "sync_source",
             Self::AccountNotFound(_) => "account_not_found",
             Self::AccountDisabled(_) => "account_disabled",
-            Self::MissingLoginName(_) => "missing_login_name",
-            Self::MissingPassword(_) => "missing_password",
-            Self::TwoFactorPromptUnavailable(_) => "two_factor_prompt_unavailable",
-            // Reported as a plain cancellation so `dm-jobs` finishes the job as Cancelled
-            // rather than Failed; `support_details` keeps the two-factor specifics.
-            Self::TwoFactorCancelled(_) => "cancelled",
-            Self::TwoFactorTimedOut(_) => "two_factor_timed_out",
-            Self::TwoFactorRejected { .. } => "two_factor_rejected",
+            Self::Login(_) => "web_login",
             Self::Cancelled => "cancelled",
             Self::Download(_) => "download",
             Self::DownloadAccountNotFound(_) => "download_account_not_found",
@@ -146,7 +124,14 @@ impl LibraryError {
     pub fn support_message(&self) -> String {
         match self {
             Self::BulkInterrupted { cause, .. } => cause.support_message(),
-            Self::RetainedDownload { source, retained_path } => format!("{}; recoverable data retained at {}", source.support_message(), retained_path.display()),
+            Self::RetainedDownload {
+                source,
+                retained_path,
+            } => format!(
+                "{}; recoverable data retained at {}",
+                source.support_message(),
+                retained_path.display()
+            ),
             Self::RecoveryRequired(message) => message.clone(),
             Self::Storage(error) => format!("Storage error: {error}"),
             Self::Credentials(error) => format!("Credential error: {error}"),
@@ -154,27 +139,7 @@ impl LibraryError {
             Self::SyncSource(error) => format!("Sync source error: {error}"),
             Self::AccountNotFound(account_id) => format!("Account not found: {account_id}"),
             Self::AccountDisabled(account_id) => format!("Account is disabled: {account_id}"),
-            Self::MissingLoginName(account_id) => {
-                format!("Account has no login name: {account_id}")
-            }
-            Self::MissingPassword(account_id) => {
-                format!("Account has no saved password: {account_id}")
-            }
-            Self::TwoFactorPromptUnavailable(account_id) => format!(
-                "Account {account_id} needs a two-factor code, but this operation cannot ask for one"
-            ),
-            Self::TwoFactorCancelled(account_id) => {
-                format!("Two-factor verification was cancelled for account {account_id}")
-            }
-            Self::TwoFactorTimedOut(account_id) => format!(
-                "No two-factor code was entered for account {account_id} before the prompt expired"
-            ),
-            Self::TwoFactorRejected {
-                account_id,
-                attempts,
-            } => format!(
-                "DLsite rejected the two-factor code for account {account_id} after {attempts} attempts"
-            ),
+            Self::Login(message) => message.to_string(),
             Self::Cancelled => "Operation was cancelled".to_owned(),
             Self::Download(error) => download_error_support_message(error),
             Self::DownloadAccountNotFound(work_id) => {
@@ -232,34 +197,7 @@ impl LibraryError {
                 "failureKind": "account_disabled",
                 "accountId": account_id,
             }),
-            Self::MissingLoginName(account_id) => json!({
-                "failureKind": "missing_login_name",
-                "accountId": account_id,
-            }),
-            Self::MissingPassword(account_id) => json!({
-                "failureKind": "missing_password",
-                "accountId": account_id,
-            }),
-            Self::TwoFactorPromptUnavailable(account_id) => json!({
-                "failureKind": "two_factor_prompt_unavailable",
-                "accountId": account_id,
-            }),
-            Self::TwoFactorCancelled(account_id) => json!({
-                "failureKind": "two_factor_cancelled",
-                "accountId": account_id,
-            }),
-            Self::TwoFactorTimedOut(account_id) => json!({
-                "failureKind": "two_factor_timed_out",
-                "accountId": account_id,
-            }),
-            Self::TwoFactorRejected {
-                account_id,
-                attempts,
-            } => json!({
-                "failureKind": "two_factor_rejected",
-                "accountId": account_id,
-                "attempts": attempts,
-            }),
+            Self::Login(_) => json!({"failureKind":"web_login"}),
             Self::Cancelled => json!({
                 "failureKind": "cancelled",
             }),
@@ -295,21 +233,8 @@ impl LibraryError {
 
 fn dm_api_error_support_message(error: &DmApiError) -> String {
     match error {
-        DmApiError::InvalidCredentials => "DLsite rejected the account credentials".to_owned(),
+        DmApiError::MissingCustomerId => error.to_string(),
         DmApiError::NotAuthorized => "DLsite session is not authorized".to_owned(),
-        DmApiError::TwoFactorRequired => {
-            "DLsite requires a two-factor verification code for this account".to_owned()
-        }
-        DmApiError::InvalidTwoFactorCode => {
-            "DLsite rejected the two-factor verification code".to_owned()
-        }
-        DmApiError::TwoFactorFormNotRecognized { page, .. } => {
-            format!(
-                "DLsite two-factor challenge page could not be read at {}",
-                safe_url_for_log(page.as_str())
-            )
-        }
-        DmApiError::XsrfTokenNotFound => "DLsite session did not provide an XSRF token".to_owned(),
         DmApiError::LocationHeaderMissing { endpoint } => {
             format!(
                 "DLsite redirect response did not include a Location header at {}",
@@ -376,30 +301,12 @@ fn dm_api_error_support_message(error: &DmApiError) -> String {
 
 fn dm_api_error_support_details(error: &DmApiError) -> Value {
     match error {
-        DmApiError::InvalidCredentials => json!({
-            "failureKind": "api",
-            "apiErrorKind": "invalid_credentials",
-        }),
+        DmApiError::MissingCustomerId => {
+            json!({"failureKind":"api","apiErrorKind":"missing_customer_id"})
+        }
         DmApiError::NotAuthorized => json!({
             "failureKind": "api",
             "apiErrorKind": "not_authorized",
-        }),
-        DmApiError::TwoFactorRequired => json!({
-            "failureKind": "api",
-            "apiErrorKind": "two_factor_required",
-        }),
-        DmApiError::InvalidTwoFactorCode => json!({
-            "failureKind": "api",
-            "apiErrorKind": "invalid_two_factor_code",
-        }),
-        DmApiError::TwoFactorFormNotRecognized { page, .. } => json!({
-            "failureKind": "api",
-            "apiErrorKind": "two_factor_form_not_recognized",
-            "page": safe_url_for_log(page.as_str()),
-        }),
-        DmApiError::XsrfTokenNotFound => json!({
-            "failureKind": "api",
-            "apiErrorKind": "xsrf_token_not_found",
         }),
         DmApiError::LocationHeaderMissing { endpoint } => json!({
             "failureKind": "api",
@@ -724,7 +631,7 @@ pub struct Library {
     /// One lock per account, held across authentication only.
     ///
     /// Without it, jobs started together would each begin their own login and each raise its
-    /// own two-factor prompt. Serializing lets the first login store a session the others can
+    /// own WebView prompt. Serializing lets the first login store a session the others can
     /// then reuse.
     login_locks: Arc<std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>>,
     work_locks: Arc<std::sync::Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>>,
@@ -863,57 +770,6 @@ impl Library {
         Ok(self.storage.accounts().await?)
     }
 
-    pub async fn save_account(&self, request: SaveAccountRequest) -> Result<Account> {
-        let account_id = request
-            .id
-            .clone()
-            .unwrap_or_else(|| format!("account-{}", Uuid::new_v4()));
-        let lock = self.login_lock(&account_id);
-        let _guard = lock.lock().await;
-        let existing_account = match request.id.as_deref() {
-            Some(account_id) => match self.find_account(account_id).await {
-                Ok(account) => Some(account),
-                Err(LibraryError::AccountNotFound(_)) => None,
-                Err(error) => return Err(error),
-            },
-            None => None,
-        };
-        let credential_ref = self.save_account_credential(
-            &account_id,
-            request.password.as_deref(),
-            request.remember_password,
-            existing_account.as_ref().and_then(|account| {
-                account
-                    .credential_ref
-                    .as_deref()
-                    .and_then(|value| CredentialRef::new(value.to_owned()).ok())
-            }),
-        )?;
-
-        let account = AccountUpsert {
-            id: account_id.clone(),
-            label: request.label,
-            login_name: request.login_name,
-            credential_ref: credential_ref.map(|value| value.to_string()),
-            enabled: existing_account
-                .as_ref()
-                .map_or(request.enabled, |account| account.enabled),
-        };
-
-        // Changed sign-in details invalidate whatever session was stored for this account.
-        let identity_changed = request.password.is_some()
-            || existing_account
-                .as_ref()
-                .is_none_or(|existing| existing.login_name != account.login_name);
-
-        if identity_changed || !request.remember_password {
-            self.forget_account_session(&account_id)?;
-        }
-
-        self.storage.save_account(&account).await?;
-        self.find_account(&account_id).await
-    }
-
     pub async fn set_account_enabled(&self, account_id: &str, enabled: bool) -> Result<()> {
         let lock = self.login_lock(account_id);
         let _guard = lock.lock().await;
@@ -927,19 +783,9 @@ impl Library {
         let lock = self.login_lock(account_id);
         let _guard = lock.lock().await;
         let account = self.find_account(account_id).await?;
-        let credential_ref = account
-            .credential_ref
-            .as_deref()
-            .map(|value| CredentialRef::new(value.to_owned()))
-            .transpose()?;
-        let credential_deleted = if let Some(credential_ref) = credential_ref {
-            self.credentials.delete_password(&credential_ref)?;
-            true
-        } else {
-            false
-        };
-
-        self.forget_account_session(account_id)?;
+        let credential_deleted = self.has_session(&account)?;
+        self.credentials
+            .delete_session(&CredentialRef::account_session(account_id)?)?;
         self.storage.delete_account(account_id).await?;
 
         Ok(AccountRemovalReport {
@@ -1006,15 +852,6 @@ impl Library {
         tags: &[String],
     ) -> Result<Vec<ProductCustomTag>> {
         Ok(self.storage.set_work_custom_tags(work_id, tags).await?)
-    }
-
-    pub fn account_has_saved_password(&self, account: &Account) -> Result<bool> {
-        let Some(credential_ref) = account.credential_ref.as_deref() else {
-            return Ok(false);
-        };
-        let credential_ref = CredentialRef::new(credential_ref.to_owned())?;
-
-        Ok(self.credentials.load_password(&credential_ref)?.is_some())
     }
 
     pub async fn download_work_with_source<S>(
@@ -1167,14 +1004,13 @@ impl Library {
                     WorkDownloadRequest {
                         work_id: &work_id,
                         account_id: request.query.account_id.as_deref(),
-                        password: None,
                         library_root: request.library_root,
                         download_root: request.download_root,
                         unpack_policy: request.unpack_policy,
                         replace_existing: false,
                         cancellation_token: request.cancellation_token,
                         progress_sink: None,
-                        two_factor_prompt: request.two_factor_prompt,
+                        web_login: request.web_login,
                     },
                     source,
                 )
@@ -1745,8 +1581,7 @@ impl Library {
 
         self.authenticate_account(
             account,
-            request.password,
-            request.two_factor_prompt,
+            request.web_login,
             request.cancellation_token,
             source,
         )
@@ -1825,8 +1660,7 @@ impl Library {
 
         self.authenticate_account(
             account,
-            request.password,
-            request.two_factor_prompt,
+            request.web_login,
             request.cancellation_token,
             source,
         )
@@ -2022,47 +1856,21 @@ impl Library {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SaveAccountRequest {
-    pub id: Option<String>,
-    pub label: String,
-    pub login_name: Option<String>,
-    pub password: Option<String>,
-    pub remember_password: bool,
-    /// Initial state for new accounts. Existing accounts use `set_account_enabled`.
-    pub enabled: bool,
-}
-
-impl SaveAccountRequest {
-    pub fn new(label: impl Into<String>) -> Self {
-        Self {
-            id: None,
-            label: label.into(),
-            login_name: None,
-            password: None,
-            remember_password: false,
-            enabled: true,
-        }
-    }
-}
-
 #[derive(Clone, Copy)]
 pub struct AccountSyncRequest<'a> {
     pub account_id: &'a str,
-    pub password: Option<&'a str>,
     pub cancellation_token: Option<&'a CancellationToken>,
     pub progress_sink: Option<&'a dyn SyncProgressSink>,
-    pub two_factor_prompt: Option<&'a dyn TwoFactorPrompt>,
+    pub web_login: Option<&'a dyn WebLogin>,
 }
 
 impl<'a> AccountSyncRequest<'a> {
     pub fn new(account_id: &'a str) -> Self {
         Self {
             account_id,
-            password: None,
             cancellation_token: None,
             progress_sink: None,
-            two_factor_prompt: None,
+            web_login: None,
         }
     }
 
@@ -2099,14 +1907,13 @@ pub struct AccountSyncReport {
 pub struct WorkDownloadRequest<'a> {
     pub work_id: &'a str,
     pub account_id: Option<&'a str>,
-    pub password: Option<&'a str>,
     pub library_root: &'a Path,
     pub download_root: &'a Path,
     pub unpack_policy: UnpackPolicy,
     pub replace_existing: bool,
     pub cancellation_token: Option<&'a CancellationToken>,
     pub progress_sink: Option<&'a dyn WorkDownloadProgressSink>,
-    pub two_factor_prompt: Option<&'a dyn TwoFactorPrompt>,
+    pub web_login: Option<&'a dyn WebLogin>,
 }
 
 impl<'a> WorkDownloadRequest<'a> {
@@ -2114,14 +1921,13 @@ impl<'a> WorkDownloadRequest<'a> {
         Self {
             work_id,
             account_id: None,
-            password: None,
             library_root,
             download_root,
             unpack_policy: UnpackPolicy::UnpackWhenRecognized,
             replace_existing: false,
             cancellation_token: None,
             progress_sink: None,
-            two_factor_prompt: None,
+            web_login: None,
         }
     }
 
@@ -2328,7 +2134,7 @@ pub struct BulkWorkDownloadRequest<'a> {
     pub skip_downloaded: bool,
     pub cancellation_token: Option<&'a CancellationToken>,
     pub progress_sink: Option<&'a dyn BulkWorkDownloadProgressSink>,
-    pub two_factor_prompt: Option<&'a dyn TwoFactorPrompt>,
+    pub web_login: Option<&'a dyn WebLogin>,
 }
 
 impl<'a> BulkWorkDownloadRequest<'a> {
@@ -2342,7 +2148,7 @@ impl<'a> BulkWorkDownloadRequest<'a> {
             skip_downloaded: true,
             cancellation_token: None,
             progress_sink: None,
-            two_factor_prompt: None,
+            web_login: None,
         }
     }
 
@@ -2565,20 +2371,8 @@ impl DlsiteAuthSource for DlsiteWorkDownloadSource {
         Ok(self.client.import_session(session)?)
     }
 
-    async fn validate_session(&self) -> Result<bool> {
-        Ok(self.client.validate_session().await? == SessionStatus::Authorized)
-    }
-
-    async fn begin_login(&self, credentials: &Credentials) -> Result<LoginOutcome> {
-        Ok(self.client.begin_login(credentials).await?)
-    }
-
-    async fn complete_two_factor(
-        &self,
-        challenge: &TwoFactorChallenge,
-        code: &str,
-    ) -> Result<SessionSnapshot> {
-        Ok(self.client.complete_two_factor(challenge, code).await?)
+    async fn customer_id(&self) -> Result<Option<String>> {
+        Ok(self.client.customer_id().await?)
     }
 }
 
@@ -2686,20 +2480,8 @@ impl DlsiteAuthSource for DlsiteSyncSource {
         Ok(self.client.import_session(session)?)
     }
 
-    async fn validate_session(&self) -> Result<bool> {
-        Ok(self.client.validate_session().await? == SessionStatus::Authorized)
-    }
-
-    async fn begin_login(&self, credentials: &Credentials) -> Result<LoginOutcome> {
-        Ok(self.client.begin_login(credentials).await?)
-    }
-
-    async fn complete_two_factor(
-        &self,
-        challenge: &TwoFactorChallenge,
-        code: &str,
-    ) -> Result<SessionSnapshot> {
-        Ok(self.client.complete_two_factor(challenge, code).await?)
+    async fn customer_id(&self) -> Result<Option<String>> {
+        Ok(self.client.customer_id().await?)
     }
 }
 
@@ -3498,79 +3280,23 @@ mod tests {
 
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     enum FakeFailurePoint {
-        Login,
         Works,
     }
 
-    fn assert_fake_credentials(credentials: &Credentials) {
-        assert_eq!(credentials.username, "user@example.test");
-        assert_eq!(credentials.password, "secret");
-    }
-
-    fn fake_session() -> SessionSnapshot {
-        SessionSnapshot {
-            cookies_json: "{}".to_owned(),
-        }
-    }
-
-    /// Test sources authenticate with a password in one step; `validate_session` always says
-    /// no so every operation exercises the login path rather than a stored session.
     macro_rules! impl_fake_auth_source {
         ($source:ty) => {
             #[async_trait]
             impl DlsiteAuthSource for $source {
-                async fn restore_session(&self, _session: &SessionSnapshot) -> Result<()> {
+                async fn restore_session(&self, _: &SessionSnapshot) -> Result<()> {
                     Ok(())
                 }
-
-                async fn validate_session(&self) -> Result<bool> {
-                    Ok(false)
-                }
-
-                async fn begin_login(&self, credentials: &Credentials) -> Result<LoginOutcome> {
-                    assert_fake_credentials(credentials);
-                    Ok(LoginOutcome::Authorized(fake_session()))
-                }
-
-                async fn complete_two_factor(
-                    &self,
-                    _challenge: &TwoFactorChallenge,
-                    _code: &str,
-                ) -> Result<SessionSnapshot> {
-                    unreachable!("fake source never issues a two-factor challenge")
+                async fn customer_id(&self) -> Result<Option<String>> {
+                    Ok(Some("42".into()))
                 }
             }
         };
     }
-
-    #[async_trait]
-    impl DlsiteAuthSource for FakeSyncSource {
-        async fn restore_session(&self, _session: &SessionSnapshot) -> Result<()> {
-            Ok(())
-        }
-
-        async fn validate_session(&self) -> Result<bool> {
-            Ok(false)
-        }
-
-        async fn begin_login(&self, credentials: &Credentials) -> Result<LoginOutcome> {
-            assert_fake_credentials(credentials);
-
-            if self.fail_at == Some(FakeFailurePoint::Login) {
-                return Err(LibraryError::SyncSource("login failed".to_owned()));
-            }
-
-            Ok(LoginOutcome::Authorized(fake_session()))
-        }
-
-        async fn complete_two_factor(
-            &self,
-            _challenge: &TwoFactorChallenge,
-            _code: &str,
-        ) -> Result<SessionSnapshot> {
-            unreachable!("fake sync source never issues a two-factor challenge")
-        }
-    }
+    impl_fake_auth_source!(FakeSyncSource);
 
     #[async_trait]
     impl AccountSyncSource for FakeSyncSource {
@@ -3899,15 +3625,23 @@ mod tests {
         ))
     }
 
-    fn save_account_request(remember_password: bool) -> SaveAccountRequest {
-        SaveAccountRequest {
-            id: Some("account-a".to_owned()),
-            label: "Account A".to_owned(),
-            login_name: Some("user@example.test".to_owned()),
-            password: Some("secret".to_owned()),
-            remember_password,
-            enabled: true,
+    fn web_session(customer: &str, cookie: &str) -> dm_api::web_session::WebSession {
+        dm_api::web_session::WebSession {
+            customer_id: customer.to_owned(),
+            snapshot: SessionSnapshot {
+                cookies_json: cookie.to_owned(),
+            },
         }
+    }
+
+    async fn add_test_account(library: &Library) -> Result<Account> {
+        library
+            .insert_account(
+                "account-a".into(),
+                "Account A".into(),
+                web_session("42", "stored"),
+            )
+            .await
     }
 
     fn purchase(work_id: &str, purchased_at: &str) -> Purchase {
@@ -3999,89 +3733,33 @@ mod tests {
         }
     }
 
-    const VALID_TWO_FACTOR_CODE: &str = "123456";
-    const TWO_FACTOR_SESSION: &str = "{\"two-factor\":true}";
-
-    /// Sync source for a two-factor-enabled account: the password alone only ever yields a
-    /// challenge, and a session becomes valid once it has been issued by a correct code.
-    #[derive(Clone)]
-    struct TwoFactorSyncSource {
+    struct SessionSource {
         inner: FakeSyncSource,
-        state: Arc<Mutex<TwoFactorSourceState>>,
+        session: Mutex<String>,
     }
 
-    #[derive(Default)]
-    struct TwoFactorSourceState {
-        issued_session: Option<String>,
-        restored_session: Option<String>,
-        submitted_codes: Vec<String>,
-        login_count: u32,
-    }
-
-    impl TwoFactorSyncSource {
+    impl SessionSource {
         fn new() -> Self {
             Self {
                 inner: sync_source(),
-                state: Arc::new(Mutex::new(TwoFactorSourceState::default())),
-            }
-        }
-
-        fn state(&self) -> std::sync::MutexGuard<'_, TwoFactorSourceState> {
-            self.state.lock().expect("two-factor state lock")
-        }
-
-        fn challenge() -> TwoFactorChallenge {
-            TwoFactorChallenge {
-                page_url: Url::parse("https://login.dlsite.com/login/two-factor").unwrap(),
-                action: Url::parse("https://login.dlsite.com/login/two-factor?user=self").unwrap(),
-                code_field: "otp".to_owned(),
-                fields: vec![("_token".to_owned(), "token".to_owned())],
+                session: Mutex::default(),
             }
         }
     }
 
     #[async_trait]
-    impl DlsiteAuthSource for TwoFactorSyncSource {
+    impl DlsiteAuthSource for SessionSource {
         async fn restore_session(&self, session: &SessionSnapshot) -> Result<()> {
-            self.state().restored_session = Some(session.cookies_json.clone());
+            *self.session.lock().unwrap() = session.cookies_json.clone();
             Ok(())
         }
-
-        async fn validate_session(&self) -> Result<bool> {
-            let state = self.state();
-            Ok(state.restored_session.is_some() && state.restored_session == state.issued_session)
-        }
-
-        async fn begin_login(&self, credentials: &Credentials) -> Result<LoginOutcome> {
-            assert_fake_credentials(credentials);
-            self.state().login_count += 1;
-            Ok(LoginOutcome::TwoFactorRequired(Self::challenge()))
-        }
-
-        async fn complete_two_factor(
-            &self,
-            challenge: &TwoFactorChallenge,
-            code: &str,
-        ) -> Result<SessionSnapshot> {
-            assert_eq!(challenge.code_field, "otp");
-
-            let mut state = self.state();
-            state.submitted_codes.push(code.to_owned());
-
-            if code != VALID_TWO_FACTOR_CODE {
-                return Err(LibraryError::Api(DmApiError::InvalidTwoFactorCode));
-            }
-
-            state.issued_session = Some(TWO_FACTOR_SESSION.to_owned());
-
-            Ok(SessionSnapshot {
-                cookies_json: TWO_FACTOR_SESSION.to_owned(),
-            })
+        async fn customer_id(&self) -> Result<Option<String>> {
+            Ok((self.session.lock().unwrap().as_str() == "fresh").then(|| "42".into()))
         }
     }
 
     #[async_trait]
-    impl WorkDownloadSource for TwoFactorSyncSource {
+    impl WorkDownloadSource for SessionSource {
         async fn download_plan(&self, work_id: &WorkId) -> Result<DownloadPlan> {
             FakeDownloadSource.download_plan(work_id).await
         }
@@ -4108,7 +3786,7 @@ mod tests {
     }
 
     #[async_trait]
-    impl AccountSyncSource for TwoFactorSyncSource {
+    impl AccountSyncSource for SessionSource {
         async fn content_count(&self) -> Result<ContentCount> {
             self.inner.content_count().await
         }
@@ -4122,50 +3800,19 @@ mod tests {
         }
     }
 
-    /// Prompt that hands back a scripted sequence of answers and records what it was asked.
-    #[derive(Clone, Default)]
-    struct ScriptedTwoFactorPrompt {
-        answers: Arc<Mutex<Vec<TwoFactorPromptResponse>>>,
-        requests: Arc<Mutex<Vec<TwoFactorPromptRequest>>>,
+    #[derive(Default)]
+    struct Prompt {
+        customer: Option<&'static str>,
+        calls: std::sync::atomic::AtomicUsize,
     }
-
-    impl ScriptedTwoFactorPrompt {
-        fn new(answers: impl IntoIterator<Item = &'static str>) -> Self {
-            Self::with_responses(
-                answers
-                    .into_iter()
-                    .map(|code| TwoFactorPromptResponse::Code(code.to_owned())),
-            )
-        }
-
-        fn with_responses(answers: impl IntoIterator<Item = TwoFactorPromptResponse>) -> Self {
-            Self {
-                answers: Arc::new(Mutex::new(answers.into_iter().collect())),
-                requests: Arc::new(Mutex::new(Vec::new())),
-            }
-        }
-
-        fn requests(&self) -> Vec<TwoFactorPromptRequest> {
-            self.requests.lock().expect("prompt lock").clone()
-        }
-    }
-
     #[async_trait]
-    impl TwoFactorPrompt for ScriptedTwoFactorPrompt {
-        async fn request_code(
-            &self,
-            request: TwoFactorPromptRequest,
-        ) -> Result<TwoFactorPromptResponse> {
-            self.requests.lock().expect("prompt lock").push(request);
-
-            let mut answers = self.answers.lock().expect("prompt lock");
-
-            assert!(
-                !answers.is_empty(),
-                "prompt was asked more often than scripted"
-            );
-
-            Ok(answers.remove(0))
+    impl WebLogin for Prompt {
+        async fn sign_in(&self, _: &str) -> Result<dm_api::web_session::WebSession> {
+            self.calls.fetch_add(1, Ordering::SeqCst);
+            Ok(web_session(
+                self.customer.ok_or(LibraryError::Cancelled)?,
+                "fresh",
+            ))
         }
     }
 
@@ -4279,131 +3926,69 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn saves_account_and_password_reference() -> Result<()> {
+    async fn restores_only_the_bound_customer_after_restart() -> Result<()> {
         let library = migrated_library().await?;
-
-        let account = library.save_account(save_account_request(true)).await?;
-
-        assert_eq!(account.id, "account-a");
-        assert_eq!(
-            account.credential_ref,
-            Some("account:account-a:password".to_owned())
-        );
-        assert!(library.account_has_saved_password(&account)?);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn save_account_preserves_enabled_state_for_existing_accounts() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-        library.set_account_enabled("account-a", false).await?;
-
-        let account = library.save_account(save_account_request(true)).await?;
-        assert!(
-            !account.enabled,
-            "saving details must not re-enable an account"
-        );
-
-        library.set_account_enabled("account-a", true).await?;
-        let mut request = save_account_request(true);
-        request.enabled = false;
-        let account = library.save_account(request).await?;
-        assert!(
-            account.enabled,
-            "only the dedicated toggle changes existing state"
-        );
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn save_account_uses_initial_enabled_state_for_new_accounts() -> Result<()> {
-        let library = migrated_library().await?;
-        let account = library
-            .save_account(SaveAccountRequest::new("New account"))
-            .await?;
+        let prompt = Prompt {
+            customer: Some("42"),
+            ..Default::default()
+        };
+        let account = library.add_account("My account".into(), &prompt).await?;
         assert!(account.enabled);
+        let reopened = Library::new(library.storage.clone(), library.credentials.clone());
+        reopened
+            .authenticate_account(&account, Some(&prompt), None, &SessionSource::new())
+            .await?;
+        assert_eq!(prompt.calls.load(Ordering::SeqCst), 1);
 
-        let mut request = SaveAccountRequest::new("Initially disabled");
-        request.enabled = false;
-        assert!(!library.save_account(request).await?.enabled);
+        // A valid session belonging to another customer cannot be used to sync.
+        let other = reopened
+            .insert_account("other".into(), "Other".into(), web_session("99", "fresh"))
+            .await?;
+        let result = reopened
+            .authenticate_account(&other, None, None, &SessionSource::new())
+            .await;
+        assert!(matches!(result, Err(LibraryError::Login(_))));
+        assert!(!reopened.has_session(&other)?);
+        assert!(reopened.has_session(&account)?);
         Ok(())
     }
 
     #[tokio::test]
-    async fn save_account_queued_after_disable_during_auth_keeps_account_disabled() -> Result<()> {
-        use std::future::Future;
-        use std::task::Poll;
-
-        #[derive(Default)]
-        struct GatedPrompt {
-            entered: tokio::sync::Notify,
-            release: tokio::sync::Notify,
-        }
-
-        #[async_trait]
-        impl TwoFactorPrompt for GatedPrompt {
-            async fn request_code(
-                &self,
-                _: TwoFactorPromptRequest,
-            ) -> Result<TwoFactorPromptResponse> {
-                self.entered.notify_one();
-                self.release.notified().await;
-                Ok(TwoFactorPromptResponse::Code(
-                    VALID_TWO_FACTOR_CODE.to_owned(),
-                ))
-            }
-        }
-
-        tokio::time::timeout(Duration::from_secs(2), async {
-            let library = migrated_library().await?;
-            let account = library.save_account(save_account_request(true)).await?;
-            let source = TwoFactorSyncSource::new();
-            let prompt = GatedPrompt::default();
-            let mut authentication = Box::pin(library.authenticate_account(
-                &account,
-                None,
-                Some(&prompt),
-                None,
-                &source,
-            ));
-            tokio::select! {
-                result = &mut authentication => panic!("authentication finished before gate: {result:?}"),
-                () = prompt.entered.notified() => {}
-            }
-
-            // Poll each mutation once while auth holds the lock, establishing FIFO order
-            // without sleeps or assumptions about task scheduling.
-            let mut disable = Box::pin(library.set_account_enabled(&account.id, false));
-            std::future::poll_fn(|cx| {
-                assert!(disable.as_mut().poll(cx).is_pending());
-                Poll::Ready(())
-            })
-            .await;
-            let mut request = save_account_request(true);
-            request.password = None;
-            request.label = "Updated label".to_owned();
-            assert!(request.enabled); // The adapter's creation default, not current state.
-            let mut save = Box::pin(library.save_account(request));
-            std::future::poll_fn(|cx| {
-                assert!(save.as_mut().poll(cx).is_pending());
-                Poll::Ready(())
-            })
-            .await;
-
-            prompt.release.notify_one();
-            authentication.await?;
-            let (disabled, saved) = tokio::join!(disable, save);
-            disabled?;
-            let saved = saved?;
-            assert_eq!(saved.label, "Updated label");
-            assert!(!saved.enabled, "queued save undid the completed disable");
-            assert!(!library.find_account(&account.id).await?.enabled);
-            Ok(())
-        })
-        .await
-        .expect("gated account mutations must finish")
+    async fn duplicate_customer_and_wrong_relogin_cannot_overwrite_account() -> Result<()> {
+        let library = migrated_library().await?;
+        let account = add_test_account(&library).await?;
+        let key = CredentialRef::account_session(&account.id)?;
+        let duplicate = Prompt {
+            customer: Some("42"),
+            ..Default::default()
+        };
+        assert!(matches!(
+            library.add_account("duplicate".into(), &duplicate).await,
+            Err(LibraryError::Login(_))
+        ));
+        assert_eq!(
+            library.credentials.load_session(&key)?.as_deref(),
+            Some("stored")
+        );
+        let wrong = Prompt {
+            customer: Some("43"),
+            ..Default::default()
+        };
+        assert!(matches!(
+            library
+                .authenticate_account(&account, Some(&wrong), None, &SessionSource::new())
+                .await,
+            Err(LibraryError::Login(_))
+        ));
+        assert!(library.credentials.load_session(&key)?.is_none());
+        library.set_account_enabled(&account.id, false).await?;
+        let renamed = library
+            .rename_account(&account.id, "renamed".into())
+            .await?;
+        assert_eq!(renamed.customer_id, account.customer_id);
+        assert!(!renamed.enabled);
+        assert_eq!(library.accounts().await?.len(), 1);
+        Ok(())
     }
 
     #[tokio::test]
@@ -4413,17 +3998,17 @@ mod tests {
         let credentials = Arc::new(InMemoryCredentialStore::new());
         let library = Library::new(storage, credentials.clone());
 
-        let account = library.save_account(save_account_request(true)).await?;
-        let credential_ref = CredentialRef::account_password(&account.id)?;
+        let account = add_test_account(&library).await?;
+        let credential_ref = CredentialRef::account_session(&account.id)?;
 
-        assert!(credentials.load_password(&credential_ref)?.is_some());
+        assert!(credentials.load_session(&credential_ref)?.is_some());
 
         let report = library.remove_account(&account.id).await?;
 
         assert_eq!(report.account_id, "account-a");
         assert_eq!(report.label, "Account A");
         assert!(report.credential_deleted);
-        assert!(credentials.load_password(&credential_ref)?.is_none());
+        assert!(credentials.load_session(&credential_ref)?.is_none());
         assert_eq!(library.accounts().await?, Vec::new());
 
         Ok(())
@@ -4432,17 +4017,16 @@ mod tests {
     #[tokio::test]
     async fn syncs_account_into_unified_product_cache() -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         let sink = RecordingProgressSink::default();
 
         let report = library
             .sync_account_with_source(
                 AccountSyncRequest {
                     account_id: "account-a",
-                    password: None,
                     cancellation_token: None,
                     progress_sink: Some(&sink),
-                    two_factor_prompt: None,
+                    web_login: None,
                 },
                 &sync_source(),
             )
@@ -4486,7 +4070,7 @@ mod tests {
         let root = test_dir("download-owned-work");
         let library_root = root.join("library");
         let download_root = root.join("downloads");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4552,7 +4136,7 @@ mod tests {
         let serial_path = library_root
             .join("RJ000001")
             .join(SERIAL_INFORMATION_FILE_NAME);
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4585,7 +4169,7 @@ mod tests {
         let download_root = root.join("downloads");
         let source = WaitingDownloadSource::new();
         let cancellation = CancellationToken::new();
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4631,7 +4215,7 @@ mod tests {
         let root = test_dir("remove-downloaded-work");
         let library_root = root.join("library");
         let download_root = root.join("downloads");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4666,7 +4250,7 @@ mod tests {
         let library_root = root.join("library");
         let local_path = library_root.join("manual").join("RJ000001");
         std::fs::create_dir_all(&local_path).unwrap();
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4714,7 +4298,7 @@ mod tests {
         let outside_path = root.join("outside").join("RJ000001");
         std::fs::create_dir_all(&library_root).unwrap();
         std::fs::create_dir_all(&outside_path).unwrap();
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4888,7 +4472,7 @@ mod tests {
         let library_root = root.join("library");
         let local_path = library_root.join("[RJ000001] Local Duplicate");
         std::fs::create_dir_all(&local_path).unwrap();
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4921,7 +4505,7 @@ mod tests {
         let library_root = root.join("library");
         let download_root = root.join("downloads");
         let local_file = library_root.join("RJ000001/RJ000001.txt");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -4958,7 +4542,7 @@ mod tests {
         let root = test_dir("bulk-download-skips");
         let library_root = root.join("library");
         let download_root = root.join("downloads");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5016,7 +4600,7 @@ mod tests {
         let root = test_dir("bulk-preview");
         let library_root = root.join("library");
         let download_root = root.join("downloads");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5062,7 +4646,7 @@ mod tests {
         let root = test_dir("bulk-preview-progress");
         let library_root = root.join("library");
         let download_root = root.join("downloads");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5143,7 +4727,7 @@ mod tests {
         let root = test_dir("bulk-download-limited");
         let library_root = root.join("library");
         let download_root = root.join("downloads");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5181,7 +4765,7 @@ mod tests {
         let root = test_dir("bulk-download-failure");
         let library_root = root.join("library");
         let download_root = root.join("downloads");
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5257,42 +4841,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn sync_can_use_one_shot_password_without_remembering() -> Result<()> {
+    async fn cancelled_web_login_download_records_cancellation_and_stops_bulk() -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(false)).await?;
-
-        let report = library
-            .sync_account_with_source(
-                AccountSyncRequest {
-                    account_id: "account-a",
-                    password: Some("secret"),
-                    cancellation_token: None,
-                    progress_sink: None,
-                    two_factor_prompt: None,
-                },
-                &sync_source(),
-            )
-            .await?;
-
-        assert_eq!(report.cached_work_count, 2);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn cancelled_two_factor_download_records_cancellation_and_stops_bulk() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
-        let root = test_dir("two-factor-cancel-download");
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::with_responses([TwoFactorPromptResponse::Cancelled]);
+        let root = test_dir("WebView-cancel-download");
+        let source = SessionSource::new();
+        let prompt = Prompt::default();
         let error = library
             .download_products_with_source(
                 BulkWorkDownloadRequest {
-                    two_factor_prompt: Some(&prompt),
+                    web_login: Some(&prompt),
                     ..BulkWorkDownloadRequest::new(
                         ProductListQuery::default(),
                         &root.join("library"),
@@ -5304,7 +4865,7 @@ mod tests {
             .await
             .expect_err("cancelled bulk must stop");
         assert_eq!(error.failure_code(), "cancelled");
-        assert_eq!(prompt.requests().len(), 1);
+        assert_eq!(prompt.calls.load(Ordering::SeqCst), 1);
         let page = library.list_products(&ProductListQuery::default()).await?;
         assert_eq!(
             page.products
@@ -5344,47 +4905,33 @@ mod tests {
                 self.wait("restore").await;
                 Ok(())
             }
-            async fn validate_session(&self) -> Result<bool> {
+            async fn customer_id(&self) -> Result<Option<String>> {
                 self.wait("validate").await;
-                Ok(false)
-            }
-            async fn begin_login(&self, _: &Credentials) -> Result<LoginOutcome> {
-                self.wait("login").await;
-                Ok(LoginOutcome::TwoFactorRequired(
-                    TwoFactorSyncSource::challenge(),
-                ))
-            }
-            async fn complete_two_factor(
-                &self,
-                _: &TwoFactorChallenge,
-                _: &str,
-            ) -> Result<SessionSnapshot> {
-                self.wait("submit").await;
-                panic!("unexpected code submission")
+                Ok(None)
             }
         }
-        for phase in ["restore", "validate", "login", "submit"] {
+        #[async_trait]
+        impl WebLogin for PendingSource {
+            async fn sign_in(&self, _: &str) -> Result<dm_api::web_session::WebSession> {
+                self.wait("login").await;
+                unreachable!()
+            }
+        }
+        for phase in ["restore", "validate", "login"] {
             let library = migrated_library().await?;
-            let account = library.save_account(save_account_request(true)).await?;
+            let account = add_test_account(&library).await?;
             let session_ref = CredentialRef::account_session(&account.id)?;
             library
                 .credentials
-                .save_password(&session_ref, "old-session")?;
+                .save_session(&session_ref, "old-session")?;
             let token = CancellationToken::new();
             let source = PendingSource {
                 phase,
                 entered: tokio::sync::Notify::new(),
             };
-            let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE]);
             let result = tokio::time::timeout(Duration::from_secs(2), async {
                 tokio::join!(
-                    library.authenticate_account(
-                        &account,
-                        None,
-                        Some(&prompt),
-                        Some(&token),
-                        &source
-                    ),
+                    library.authenticate_account(&account, Some(&source), Some(&token), &source),
                     async {
                         source.entered.notified().await;
                         token.cancel();
@@ -5398,18 +4945,15 @@ mod tests {
                 .expect_err("pending request must cancel")
                 .is_cancelled());
             assert!(library.login_lock(&account.id).try_lock().is_ok());
-            assert!(prompt.requests().len() <= 1);
+
             if matches!(phase, "restore" | "validate") {
                 assert_eq!(
-                    library.credentials.load_password(&session_ref)?.as_deref(),
+                    library.credentials.load_session(&session_ref)?.as_deref(),
                     Some("old-session")
                 );
             } else {
-                assert!(library.credentials.load_password(&session_ref)?.is_none());
+                assert!(library.credentials.load_session(&session_ref)?.is_none());
             }
-            library
-                .authenticate_account(&account, None, None, None, &sync_source())
-                .await?;
         }
         Ok(())
     }
@@ -5425,7 +4969,7 @@ mod tests {
             }
         }
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5464,7 +5008,7 @@ mod tests {
     #[tokio::test]
     async fn replacement_db_failure_restores_old_bytes_and_complete_record() -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5514,7 +5058,7 @@ mod tests {
     async fn replacement_prompt_cancel_preserves_download_and_concurrent_consumers_share_login(
     ) -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5528,13 +5072,13 @@ mod tests {
             )
             .await?;
         let previous = library.storage.work_download_state("RJ000001").await?;
-        let source = TwoFactorSyncSource::new();
-        let cancel = ScriptedTwoFactorPrompt::with_responses([TwoFactorPromptResponse::Cancelled]);
+        let source = SessionSource::new();
+        let cancel = Prompt::default();
         let result = library
             .download_work_with_source(
                 WorkDownloadRequest {
                     replace_existing: true,
-                    two_factor_prompt: Some(&cancel),
+                    web_login: Some(&cancel),
                     ..WorkDownloadRequest::new("RJ000001", &library_root, &staging)
                 },
                 &source,
@@ -5550,19 +5094,22 @@ mod tests {
             b"downloaded"
         );
 
-        let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE]);
-        let source = TwoFactorSyncSource::new();
+        let prompt = Prompt {
+            customer: Some("42"),
+            ..Default::default()
+        };
+        let source = SessionSource::new();
         let (sync, download) = tokio::join!(
             library.sync_account_with_source(
                 AccountSyncRequest {
-                    two_factor_prompt: Some(&prompt),
+                    web_login: Some(&prompt),
                     ..AccountSyncRequest::new("account-a")
                 },
                 &source
             ),
             library.download_work_with_source(
                 WorkDownloadRequest {
-                    two_factor_prompt: Some(&prompt),
+                    web_login: Some(&prompt),
                     ..WorkDownloadRequest::new("RJ000002", &library_root, &staging)
                 },
                 &source
@@ -5570,34 +5117,8 @@ mod tests {
         );
         sync?;
         download?;
-        assert_eq!(source.state().login_count, 1);
-        assert_eq!(prompt.requests().len(), 1);
-        Ok(())
-    }
 
-    #[tokio::test]
-    async fn exhausted_two_factor_retries_remain_failed() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new(["000000", "000000", "000000"]);
-        let error = library
-            .sync_account_with_source(
-                AccountSyncRequest {
-                    two_factor_prompt: Some(&prompt),
-                    ..AccountSyncRequest::new("account-a")
-                },
-                &source,
-            )
-            .await
-            .unwrap_err();
-        assert!(!error.is_cancelled());
-        assert_eq!(error.failure_code(), "two_factor_rejected");
-        assert_eq!(
-            library.storage.sync_runs_for_account("account-a").await?[0].status,
-            dm_storage::SyncRunStatus::Failed
-        );
-        assert_eq!(prompt.requests().len(), 3);
+        assert_eq!(prompt.calls.load(Ordering::SeqCst), 1);
         Ok(())
     }
 
@@ -5605,7 +5126,7 @@ mod tests {
     async fn replacement_rejects_staging_overlap_with_manual_content_before_deletion() -> Result<()>
     {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -5691,7 +5212,7 @@ mod tests {
             let storage = Storage::open(&storage_path).await?;
             storage.run_migrations().await?;
             let library = Library::new(storage, Arc::new(InMemoryCredentialStore::new()));
-            library.save_account(save_account_request(true)).await?;
+            add_test_account(&library).await?;
             library
                 .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
                 .await?;
@@ -5767,7 +5288,7 @@ mod tests {
         }
         for at_finalization in [false, true] {
             let library = migrated_library().await?;
-            library.save_account(save_account_request(true)).await?;
+            add_test_account(&library).await?;
             library
                 .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
                 .await?;
@@ -5811,197 +5332,26 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn session_restore_distinguishes_invalid_data_from_validation_network_errors(
-    ) -> Result<()> {
-        struct Probe {
-            outcome: &'static str,
-            logins: std::sync::atomic::AtomicUsize,
-        }
+    async fn network_failure_preserves_session_without_prompting() -> Result<()> {
+        struct Offline;
         #[async_trait]
-        impl DlsiteAuthSource for Probe {
+        impl DlsiteAuthSource for Offline {
             async fn restore_session(&self, _: &SessionSnapshot) -> Result<()> {
-                if self.outcome == "malformed" {
-                    return Err(LibraryError::Json(
-                        serde_json::from_str::<Value>("invalid").unwrap_err(),
-                    ));
-                }
                 Ok(())
             }
-            async fn validate_session(&self) -> Result<bool> {
-                if self.outcome == "network" {
-                    return Err(LibraryError::SyncSource("offline".to_owned()));
-                }
-                Ok(self.outcome == "valid")
-            }
-            async fn begin_login(&self, _: &Credentials) -> Result<LoginOutcome> {
-                self.logins
-                    .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-                Ok(LoginOutcome::Authorized(SessionSnapshot {
-                    cookies_json: "fresh".to_owned(),
-                }))
-            }
-            async fn complete_two_factor(
-                &self,
-                _: &TwoFactorChallenge,
-                _: &str,
-            ) -> Result<SessionSnapshot> {
-                unreachable!()
+            async fn customer_id(&self) -> Result<Option<String>> {
+                Err(LibraryError::SyncSource("offline".into()))
             }
         }
-        for outcome in ["valid", "expired", "malformed", "network"] {
-            let library = migrated_library().await?;
-            let account = library.save_account(save_account_request(true)).await?;
-            let session_ref = CredentialRef::account_session(&account.id)?;
-            library.credentials.save_password(&session_ref, "stored")?;
-            // New Library instance, same durable stores; no process-local auth state reused.
-            let library = Library::new(library.storage.clone(), library.credentials.clone());
-            let source = Probe {
-                outcome,
-                logins: std::sync::atomic::AtomicUsize::new(0),
-            };
-            let result = library
-                .authenticate_account(&account, None, None, None, &source)
-                .await;
-            let should_login = matches!(outcome, "expired" | "malformed");
-            assert_eq!(result.is_err(), outcome == "network");
-            assert_eq!(
-                source.logins.load(std::sync::atomic::Ordering::SeqCst),
-                usize::from(should_login)
-            );
-            assert_eq!(
-                library.credentials.load_password(&session_ref)?.as_deref(),
-                Some(if should_login { "fresh" } else { "stored" })
-            );
-        }
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn two_factor_sync_completes_with_a_prompted_code() -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE]);
-        let report = library
-            .sync_account_with_source(
-                AccountSyncRequest {
-                    two_factor_prompt: Some(&prompt),
-                    ..AccountSyncRequest::new("account-a")
-                },
-                &source,
-            )
-            .await?;
-
-        assert_eq!(report.cached_work_count, 2);
-        assert_eq!(source.state().submitted_codes, vec![VALID_TWO_FACTOR_CODE]);
-
-        let requests = prompt.requests();
-        assert_eq!(requests.len(), 1);
-        assert_eq!(requests[0].account_id, "account-a");
-        assert_eq!(requests[0].attempt, 1);
-        assert!(!requests[0].previous_code_rejected);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn rejected_two_factor_code_is_prompted_again() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new(["000000", VALID_TWO_FACTOR_CODE]);
-
-        library
-            .sync_account_with_source(
-                AccountSyncRequest {
-                    two_factor_prompt: Some(&prompt),
-                    ..AccountSyncRequest::new("account-a")
-                },
-                &source,
-            )
-            .await?;
-
-        assert_eq!(
-            source.state().submitted_codes,
-            vec!["000000", VALID_TWO_FACTOR_CODE]
-        );
-
-        let requests = prompt.requests();
-        assert_eq!(requests.len(), 2);
-        assert!(!requests[0].previous_code_rejected);
-        assert_eq!(requests[1].attempt, 2);
-        assert!(requests[1].previous_code_rejected);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn cancelled_two_factor_prompt_reports_a_cancelled_sync() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::with_responses([TwoFactorPromptResponse::Cancelled]);
-        let result = library
-            .sync_account_with_source(
-                AccountSyncRequest {
-                    two_factor_prompt: Some(&prompt),
-                    ..AccountSyncRequest::new("account-a")
-                },
-                &source,
-            )
-            .await;
-
-        let error = result.expect_err("cancelling the prompt must not sync");
-
-        assert!(matches!(
-            &error,
-            LibraryError::TwoFactorCancelled(account_id) if account_id == "account-a"
-        ));
-        // `dm-jobs` recognizes only this exact code as a cancellation, so the job it belongs
-        // to finishes as Cancelled rather than Failed.
-        assert_eq!(error.failure_code(), "cancelled");
-        assert_eq!(
-            error.support_details()["failureKind"],
-            "two_factor_cancelled"
-        );
-        assert!(source.state().submitted_codes.is_empty());
-
-        let runs = library.storage().sync_runs_for_account("account-a").await?;
-        assert_eq!(runs[0].status, dm_storage::SyncRunStatus::Cancelled);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn timed_out_two_factor_prompt_fails_sync() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::with_responses([TwoFactorPromptResponse::TimedOut]);
-        let result = library
-            .sync_account_with_source(
-                AccountSyncRequest {
-                    two_factor_prompt: Some(&prompt),
-                    ..AccountSyncRequest::new("account-a")
-                },
-                &source,
-            )
-            .await;
-
-        let error = result.expect_err("an unanswered prompt must not sync");
-
-        assert!(matches!(
-            &error,
-            LibraryError::TwoFactorTimedOut(account_id) if account_id == "account-a"
-        ));
-        // Unlike cancellation, nobody chose this outcome, so it stays a visible failure.
-        assert_eq!(error.failure_code(), "two_factor_timed_out");
-        assert!(source.state().submitted_codes.is_empty());
-
+        let account = add_test_account(&library).await?;
+        let prompt = Prompt::default();
+        assert!(library
+            .authenticate_account(&account, Some(&prompt), None, &Offline)
+            .await
+            .is_err());
+        assert!(library.has_session(&account)?);
+        assert_eq!(prompt.calls.load(Ordering::SeqCst), 0);
         Ok(())
     }
 
@@ -6009,18 +5359,21 @@ mod tests {
     async fn cancelling_a_job_waiting_on_the_login_lock_does_not_wait_for_the_dialog() -> Result<()>
     {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
 
         // Hold the account's login lock the way a job sitting on an open dialog would.
         let login_lock = library.login_lock("account-a");
         let held = login_lock.lock().await;
 
         let cancellation = CancellationToken::new();
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE]);
+        let source = SessionSource::new();
+        let prompt = Prompt {
+            customer: Some("42"),
+            ..Default::default()
+        };
         let queued = library.sync_account_with_source(
             AccountSyncRequest {
-                two_factor_prompt: Some(&prompt),
+                web_login: Some(&prompt),
                 cancellation_token: Some(&cancellation),
                 ..AccountSyncRequest::new("account-a")
             },
@@ -6036,148 +5389,8 @@ mod tests {
 
         assert!(matches!(result, Err(LibraryError::Cancelled)));
         // The lock was never released, so the queued job gave up on its own.
-        assert!(prompt.requests().is_empty());
+        assert!(prompt.calls.load(Ordering::SeqCst) == 0);
         drop(held);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn two_factor_challenge_without_a_prompt_is_reported() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let result = library
-            .sync_account_with_source(
-                AccountSyncRequest::new("account-a"),
-                &TwoFactorSyncSource::new(),
-            )
-            .await;
-
-        assert!(matches!(
-            result,
-            Err(LibraryError::TwoFactorPromptUnavailable(account_id)) if account_id == "account-a"
-        ));
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn stored_session_skips_the_two_factor_prompt() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE]);
-        let request = || AccountSyncRequest {
-            two_factor_prompt: Some(&prompt),
-            ..AccountSyncRequest::new("account-a")
-        };
-
-        library.sync_account_with_source(request(), &source).await?;
-        library.sync_account_with_source(request(), &source).await?;
-
-        // The second sync reused the stored session instead of logging in again.
-        assert_eq!(prompt.requests().len(), 1);
-        assert_eq!(source.state().login_count, 1);
-        assert_eq!(
-            source.state().restored_session.as_deref(),
-            Some(TWO_FACTOR_SESSION)
-        );
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn session_is_not_stored_when_the_account_does_not_remember_its_password() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(false)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE, VALID_TWO_FACTOR_CODE]);
-        let request = || AccountSyncRequest {
-            password: Some("secret"),
-            two_factor_prompt: Some(&prompt),
-            ..AccountSyncRequest::new("account-a")
-        };
-
-        library.sync_account_with_source(request(), &source).await?;
-
-        // The session cookie is as good as the password, so an account that keeps neither
-        // leaves nothing behind for the next job to reuse.
-        let session_ref = CredentialRef::account_session("account-a")?;
-
-        assert!(library.credentials.load_password(&session_ref)?.is_none());
-
-        library.sync_account_with_source(request(), &source).await?;
-
-        assert_eq!(prompt.requests().len(), 2);
-        assert_eq!(source.state().login_count, 2);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn session_is_stored_when_the_account_remembers_its_password() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE]);
-
-        library
-            .sync_account_with_source(
-                AccountSyncRequest {
-                    two_factor_prompt: Some(&prompt),
-                    ..AccountSyncRequest::new("account-a")
-                },
-                &source,
-            )
-            .await?;
-
-        let session_ref = CredentialRef::account_session("account-a")?;
-
-        assert_eq!(
-            library.credentials.load_password(&session_ref)?.as_deref(),
-            Some(TWO_FACTOR_SESSION)
-        );
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn changing_the_password_forgets_the_stored_session() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
-
-        let source = TwoFactorSyncSource::new();
-        let prompt = ScriptedTwoFactorPrompt::new([VALID_TWO_FACTOR_CODE, VALID_TWO_FACTOR_CODE]);
-        let request = || AccountSyncRequest {
-            two_factor_prompt: Some(&prompt),
-            ..AccountSyncRequest::new("account-a")
-        };
-
-        library.sync_account_with_source(request(), &source).await?;
-        library.save_account(save_account_request(true)).await?;
-        library.sync_account_with_source(request(), &source).await?;
-
-        assert_eq!(prompt.requests().len(), 2);
-        assert_eq!(source.state().login_count, 2);
-
-        Ok(())
-    }
-
-    #[tokio::test]
-    async fn missing_password_blocks_sync() -> Result<()> {
-        let library = migrated_library().await?;
-        library.save_account(save_account_request(false)).await?;
-
-        assert!(matches!(
-            library
-                .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
-                .await,
-            Err(LibraryError::MissingPassword(account_id)) if account_id == "account-a"
-        ));
 
         Ok(())
     }
@@ -6185,7 +5398,7 @@ mod tests {
     #[tokio::test]
     async fn failed_sync_is_recorded_without_staling_cache() -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         library
             .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
             .await?;
@@ -6213,7 +5426,7 @@ mod tests {
     #[tokio::test]
     async fn missing_work_details_are_cached_but_hidden_from_product_list() -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         let mut source = sync_source();
         source.works.pop();
 
@@ -6239,7 +5452,7 @@ mod tests {
     #[tokio::test]
     async fn cancellation_records_failed_sync() -> Result<()> {
         let library = migrated_library().await?;
-        library.save_account(save_account_request(true)).await?;
+        add_test_account(&library).await?;
         let token = CancellationToken::new();
         token.cancel();
 
@@ -6248,10 +5461,9 @@ mod tests {
                 .sync_account_with_source(
                     AccountSyncRequest {
                         account_id: "account-a",
-                        password: None,
                         cancellation_token: Some(&token),
                         progress_sink: None,
-                        two_factor_prompt: None,
+                        web_login: None,
                     },
                     &sync_source(),
                 )

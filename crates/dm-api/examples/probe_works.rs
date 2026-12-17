@@ -1,4 +1,6 @@
-use dm_api::{ContentQuery, Credentials, DlsiteClient, DlsiteClientConfig, WorkId};
+#[path = "../../test_support/session.rs"]
+mod session;
+use dm_api::{ContentQuery, DlsiteClient, DlsiteClientConfig, WorkId};
 use serde_json::{Map, Value};
 use std::{collections::BTreeMap, env, error::Error, path::PathBuf};
 
@@ -6,8 +8,6 @@ use std::{collections::BTreeMap, env, error::Error, path::PathBuf};
 async fn main() -> Result<(), Box<dyn Error>> {
     load_dotenv();
 
-    let username = env::var("DMSITE_API_TEST_USERNAME")?;
-    let password = env::var("DMSITE_API_TEST_PASSWORD")?;
     let work_ids = work_ids();
 
     if work_ids.is_empty() {
@@ -16,7 +16,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     }
 
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
-    client.login(&Credentials::new(username, password)).await?;
+    session::restore(&client)?;
     let count = client.content_count(ContentQuery::default()).await?;
     println!(
         "content/count: user={}, production={}, page_limit={:?}, concurrency={:?}",

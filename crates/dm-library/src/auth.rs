@@ -1,142 +1,128 @@
 use super::*;
+use dm_api::web_session::WebSession;
 
-const MAX_TWO_FACTOR_ATTEMPTS: u32 = 3;
+#[async_trait]
+pub trait WebLogin: Send + Sync {
+    async fn sign_in(&self, label: &str) -> Result<WebSession>;
+}
+
+#[async_trait]
+pub trait DlsiteAuthSource {
+    async fn restore_session(&self, session: &SessionSnapshot) -> Result<()>;
+    async fn customer_id(&self) -> Result<Option<String>>;
+}
 
 impl Library {
-    pub(super) fn save_account_credential(
+    pub async fn add_account(&self, label: String, login: &dyn WebLogin) -> Result<Account> {
+        let session = login.sign_in(&label).await?;
+        self.insert_account(format!("account-{}", Uuid::new_v4()), label, session)
+            .await
+    }
+
+    pub(super) async fn insert_account(
         &self,
-        account_id: &str,
-        password: Option<&str>,
-        remember_password: bool,
-        existing_credential_ref: Option<CredentialRef>,
-    ) -> Result<Option<CredentialRef>> {
-        let credential_ref =
-            existing_credential_ref.or(Some(CredentialRef::account_password(account_id)?));
-
-        if remember_password {
-            let credential_ref = credential_ref.ok_or_else(|| {
-                LibraryError::Credentials(CredentialsError::InvalidCredentialRef(
-                    "invalid account id",
-                ))
-            })?;
-
-            if let Some(password) = password {
-                self.credentials.save_password(&credential_ref, password)?;
-            } else if self.credentials.load_password(&credential_ref)?.is_none() {
-                return Err(LibraryError::MissingPassword(account_id.to_owned()));
-            }
-
-            Ok(Some(credential_ref))
-        } else {
-            if let Some(credential_ref) = credential_ref {
-                self.credentials.delete_password(&credential_ref)?;
-            }
-
-            Ok(None)
+        id: String,
+        label: String,
+        session: WebSession,
+    ) -> Result<Account> {
+        if self
+            .accounts()
+            .await?
+            .iter()
+            .any(|a| a.customer_id == session.customer_id)
+        {
+            return Err(LibraryError::Login(
+                "This DLsite account has already been added.",
+            ));
         }
-    }
-
-    fn password_for_account(&self, account: &Account, password: Option<&str>) -> Result<String> {
-        if let Some(password) = password {
-            return Ok(password.to_owned());
-        }
-
-        let credential_ref = account
-            .credential_ref
-            .as_deref()
-            .ok_or_else(|| LibraryError::MissingPassword(account.id.clone()))
-            .and_then(|value| CredentialRef::new(value.to_owned()).map_err(Into::into))?;
-
+        let key = CredentialRef::account_session(&id)?;
+        let account = AccountUpsert {
+            id,
+            label,
+            customer_id: session.customer_id,
+            enabled: true,
+        };
         self.credentials
-            .load_password(&credential_ref)?
-            .ok_or_else(|| LibraryError::MissingPassword(account.id.clone()))
+            .save_session(&key, &session.snapshot.cookies_json)?;
+        if let Err(error) = self.storage.save_account(&account).await {
+            self.credentials.delete_session(&key)?;
+            return Err(error.into());
+        }
+        self.find_account(&account.id).await
     }
 
-    /// Brings `source` to an authorized state for `account`.
-    ///
-    /// A stored session is tried first so that two-factor accounts are not asked for a code
-    /// on every job — TOTP codes are single-use, and login happens once per sync and once
-    /// per download. Only when no usable session exists does this fall back to a password
-    /// login, and only a two-factor-enabled account reaches `prompt`.
-    pub(super) async fn authenticate_account<S>(
+    pub async fn rename_account(&self, id: &str, label: String) -> Result<Account> {
+        let lock = self.login_lock(id);
+        let _guard = lock.lock().await;
+        let account = self.find_account(id).await?;
+        self.storage
+            .save_account(&AccountUpsert {
+                id: account.id,
+                customer_id: account.customer_id,
+                label,
+                enabled: account.enabled,
+            })
+            .await?;
+        self.find_account(id).await
+    }
+
+    pub fn has_session(&self, account: &Account) -> Result<bool> {
+        Ok(self
+            .credentials
+            .load_session(&CredentialRef::account_session(&account.id)?)?
+            .is_some())
+    }
+
+    pub(super) async fn authenticate_account<S: DlsiteAuthSource + Sync>(
         &self,
         account: &Account,
-        password: Option<&str>,
-        two_factor_prompt: Option<&dyn TwoFactorPrompt>,
-        cancellation_token: Option<&CancellationToken>,
+        login: Option<&dyn WebLogin>,
+        token: Option<&CancellationToken>,
         source: &S,
-    ) -> Result<()>
-    where
-        S: DlsiteAuthSource + Sync,
-    {
-        if cancellation_token.is_some_and(CancellationToken::is_cancelled) {
-            return Err(LibraryError::Cancelled);
-        }
-
-        let login_lock = self.login_lock(&account.id);
-        let _login_guard = acquire_login_lock(&login_lock, cancellation_token).await?;
-        let account = &self.find_account(&account.id).await?;
+    ) -> Result<()> {
+        let lock = self.login_lock(&account.id);
+        let _guard = acquire_login_lock(&lock, token).await?;
+        let account = self.find_account(&account.id).await?;
         if !account.enabled {
-            return Err(LibraryError::AccountDisabled(account.id.clone()));
+            return Err(LibraryError::AccountDisabled(account.id));
         }
-        let session_ref = CredentialRef::account_session(&account.id)?;
-
-        if account.credential_ref.is_none() {
-            self.credentials.delete_password(&session_ref)?;
-        }
-        if self
-            .restore_stored_session(&session_ref, cancellation_token, source)
-            .await?
-        {
-            check_cancelled(cancellation_token)?;
-            self.storage
-                .record_account_login(&account.id, &now_string())
-                .await?;
-            return Ok(());
-        }
-
-        let login_name = account
-            .login_name
-            .as_deref()
-            .ok_or_else(|| LibraryError::MissingLoginName(account.id.clone()))?;
-        let password = self.password_for_account(account, password)?;
-        let credentials = Credentials::new(login_name, password);
-
-        let session = match cancellable(source.begin_login(&credentials), cancellation_token)
-            .await?
-        {
-            LoginOutcome::Authorized(session) => session,
-            LoginOutcome::TwoFactorRequired(challenge) => {
-                let prompt = two_factor_prompt
-                    .ok_or_else(|| LibraryError::TwoFactorPromptUnavailable(account.id.clone()))?;
-
-                self.complete_two_factor_login(
-                    account,
-                    &challenge,
-                    prompt,
-                    cancellation_token,
-                    source,
-                )
-                .await?
+        let key = CredentialRef::account_session(&account.id)?;
+        let mut restored = false;
+        if let Some(cookies_json) = self.credentials.load_session(&key)? {
+            match cancellable(
+                source.restore_session(&SessionSnapshot { cookies_json }),
+                token,
+            )
+            .await
+            {
+                Ok(()) => {
+                    if let Some(id) = cancellable(source.customer_id(), token).await? {
+                        restored = id == account.customer_id;
+                    }
+                }
+                Err(error) if error.is_cancelled() => return Err(error),
+                Err(_) => {}
             }
-        };
-
-        // A session cookie grants what the password grants, so it follows the account's
-        // remember-password setting. An account that does not keep its password -- which is
-        // what an absent credential ref means -- does not keep a session either, and any
-        // session stored before that setting changed is dropped here.
-        check_cancelled(cancellation_token)?;
-        if account.credential_ref.is_some() {
-            self.credentials
-                .save_password(&session_ref, &session.cookies_json)?;
-        } else {
-            self.credentials.delete_password(&session_ref)?;
+            if !restored {
+                self.credentials.delete_session(&key)?;
+            }
         }
-
+        if !restored {
+            let login = login.ok_or(LibraryError::Login("Sign in to DLsite again."))?;
+            let session = cancellable(login.sign_in(&account.label), token).await?;
+            if session.customer_id != account.customer_id {
+                return Err(LibraryError::Login(
+                    "Signed in to a different DLsite account. Retry with the original account.",
+                ));
+            }
+            cancellable(source.restore_session(&session.snapshot), token).await?;
+            self.credentials
+                .save_session(&key, &session.snapshot.cookies_json)?;
+        }
+        check_cancelled(token)?;
         self.storage
             .record_account_login(&account.id, &now_string())
             .await?;
-
         Ok(())
     }
 
@@ -148,132 +134,6 @@ impl Library {
             .or_default()
             .clone()
     }
-
-    /// Returns whether a stored session was restored and is still authorized. A session that
-    /// no longer works is discarded so the next attempt does not retry it.
-    async fn restore_stored_session<S>(
-        &self,
-        session_ref: &CredentialRef,
-        cancellation_token: Option<&CancellationToken>,
-        source: &S,
-    ) -> Result<bool>
-    where
-        S: DlsiteAuthSource + Sync,
-    {
-        let Some(cookies_json) = self.credentials.load_password(session_ref)? else {
-            return Ok(false);
-        };
-
-        let session = SessionSnapshot { cookies_json };
-
-        let restored = match cancellable(source.restore_session(&session), cancellation_token).await
-        {
-            Ok(()) => true,
-            Err(error) if error.is_cancelled() => return Err(error),
-            Err(_) => false,
-        };
-        if restored && cancellable(source.validate_session(), cancellation_token).await? {
-            return Ok(true);
-        }
-
-        self.credentials.delete_password(session_ref)?;
-
-        Ok(false)
-    }
-
-    async fn complete_two_factor_login<S>(
-        &self,
-        account: &Account,
-        challenge: &TwoFactorChallenge,
-        prompt: &dyn TwoFactorPrompt,
-        cancellation_token: Option<&CancellationToken>,
-        source: &S,
-    ) -> Result<SessionSnapshot>
-    where
-        S: DlsiteAuthSource + Sync,
-    {
-        let mut previous_code_rejected = false;
-
-        for attempt in 1..=MAX_TWO_FACTOR_ATTEMPTS {
-            let response = cancellable(
-                prompt.request_code(TwoFactorPromptRequest {
-                    account_id: account.id.clone(),
-                    account_label: account.label.clone(),
-                    attempt,
-                    previous_code_rejected,
-                }),
-                cancellation_token,
-            )
-            .await?;
-
-            let code = match response {
-                TwoFactorPromptResponse::Code(code) => code,
-                TwoFactorPromptResponse::Cancelled => {
-                    return Err(LibraryError::TwoFactorCancelled(account.id.clone()))
-                }
-                TwoFactorPromptResponse::TimedOut => {
-                    return Err(LibraryError::TwoFactorTimedOut(account.id.clone()))
-                }
-            };
-
-            match cancellable(
-                source.complete_two_factor(challenge, &code),
-                cancellation_token,
-            )
-            .await
-            {
-                Ok(session) => return Ok(session),
-                Err(LibraryError::Api(DmApiError::InvalidTwoFactorCode)) => {
-                    previous_code_rejected = true;
-                }
-                Err(error) => return Err(error),
-            }
-        }
-
-        Err(LibraryError::TwoFactorRejected {
-            account_id: account.id.clone(),
-            attempts: MAX_TWO_FACTOR_ATTEMPTS,
-        })
-    }
-
-    /// Drops any stored session for an account, so a removed or re-credentialed account does
-    /// not leave a usable session behind.
-    pub(super) fn forget_account_session(&self, account_id: &str) -> Result<()> {
-        let session_ref = CredentialRef::account_session(account_id)?;
-
-        self.credentials.delete_password(&session_ref)?;
-
-        Ok(())
-    }
-}
-
-/// Authentication surface shared by every source that talks to DLsite on behalf of an
-/// account.
-///
-/// It is split from the feature traits because logging in is identical for sync and
-/// download, and because two-factor login is a multi-step conversation: the caller has to be
-/// able to restore a stored session, notice it is stale, and resume a challenge with a code
-/// obtained from the user.
-#[async_trait]
-pub trait DlsiteAuthSource {
-    async fn restore_session(&self, session: &SessionSnapshot) -> Result<()>;
-    async fn validate_session(&self) -> Result<bool>;
-    async fn begin_login(&self, credentials: &Credentials) -> Result<LoginOutcome>;
-    async fn complete_two_factor(
-        &self,
-        challenge: &TwoFactorChallenge,
-        code: &str,
-    ) -> Result<SessionSnapshot>;
-}
-
-/// Context handed to the UI when a two-factor code is needed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TwoFactorPromptRequest {
-    pub account_id: String,
-    pub account_label: String,
-    /// 1 for the first prompt of this login.
-    pub attempt: u32,
-    pub previous_code_rejected: bool,
 }
 
 /// How often a task waiting on the per-account login lock re-checks its cancellation token.
@@ -282,7 +142,7 @@ const LOGIN_LOCK_CANCELLATION_POLL: Duration = Duration::from_millis(200);
 
 /// Waits for the per-account login lock while still observing cancellation.
 ///
-/// The holder may be sitting on an open two-factor dialog, so a queued job that waits here
+/// The holder may be sitting on an open login window, so a queued job that waits here
 /// unconditionally would not react to Cancel until that dialog's own timeout expired.
 pub(super) async fn acquire_login_lock<'a>(
     lock: &'a tokio::sync::Mutex<()>,
@@ -318,26 +178,4 @@ async fn wait_for_cancellation(cancellation_token: &CancellationToken) {
     while !cancellation_token.is_cancelled() {
         tokio::time::sleep(LOGIN_LOCK_CANCELLATION_POLL).await;
     }
-}
-
-/// How a two-factor prompt ended.
-///
-/// Cancelling and timing out are kept apart because they mean different things to the job
-/// that asked: a cancelled job finishes as Cancelled, while a prompt nobody answered is a
-/// failure the user still needs to see.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TwoFactorPromptResponse {
-    Code(String),
-    /// The user dismissed the prompt, or the job was cancelled underneath it.
-    Cancelled,
-    /// The prompt expired before anyone answered it.
-    TimedOut,
-}
-
-#[async_trait]
-pub trait TwoFactorPrompt: Send + Sync {
-    async fn request_code(
-        &self,
-        request: TwoFactorPromptRequest,
-    ) -> Result<TwoFactorPromptResponse>;
 }

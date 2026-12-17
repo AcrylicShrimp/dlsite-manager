@@ -3,8 +3,7 @@ import type { Account, JobSnapshot } from "$lib/model/types";
 export const primaryAccount: Account = {
   id: "primary",
   label: "Primary DLsite account",
-  loginName: "primary@example.test",
-  hasCredential: true,
+  hasSession: true,
   enabled: true,
   createdAt: "2026-01-01T00:00:00Z",
   updatedAt: "2026-08-12T05:00:00Z",
@@ -15,8 +14,7 @@ export const primaryAccount: Account = {
 export const disabledAccount: Account = {
   id: "archive",
   label: "Archive account with a deliberately long source name",
-  loginName: null,
-  hasCredential: false,
+  hasSession: false,
   enabled: false,
   createdAt: "2026-02-01T00:00:00Z",
   updatedAt: "2026-07-21T02:00:00Z",
@@ -27,8 +25,7 @@ export const disabledAccount: Account = {
 export const syncingAccount: Account = {
   id: "syncing",
   label: "Secondary purchases",
-  loginName: "secondary@example.test",
-  hasCredential: true,
+  hasSession: true,
   enabled: true,
   createdAt: "2026-03-01T00:00:00Z",
   updatedAt: "2026-08-12T05:05:00Z",

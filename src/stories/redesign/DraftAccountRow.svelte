@@ -16,7 +16,7 @@
   >
     <strong class="dm:text-base dm:font-semibold">{account.label}</strong><span
       class="dm:text-xs dm:text-draft-dim"
-      >{account.loginName ?? "No saved credentials"}</span
+      >{account.hasSession ? "Session saved" : "Sign in on next sync"}</span
     ><small
       class={`dm:text-xs ${account.enabled ? "dm:text-draft-accent" : "dm:text-draft-dim"}`}
       >{account.enabled ? "Enabled · DLsite" : "Disabled"}</small

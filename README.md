@@ -68,7 +68,7 @@ The Activity page shows recent jobs and audit log entries. Audit logs are writte
 
 ## Getting Started
 
-1. Open **Accounts** and add a DLsite account.
+1. Open **Accounts → Add account**, choose a local name and select **Sign in with DLsite**. Complete sign-in in the private DLsite window. It closes automatically after verification.
 2. Run **Sync** to cache purchased works.
 3. Use **Library** to search, filter, tag, inspect, download, or open works.
 4. Use **Downloads** to watch active downloads and cancel running jobs.
@@ -79,7 +79,9 @@ The Activity page shows recent jobs and audit log entries. Audit logs are writte
 
 The app stores library metadata in SQLite under the application data directory. Downloaded works are stored in the configured library folder, while partial downloads and fetched archives use the configured staging folder so interrupted downloads can resume.
 
-Saved account credentials are kept in the app credential store, separate from the SQLite database. Do not share passwords, cookies, or serial numbers in bug reports.
+**Upgrading from password-based login resets all accounts once.** The first launch removes account names, purchase links, sync history, saved passwords and old sessions. Add each account again and run **Sync**. Downloads, cached work metadata, custom tags and settings are retained. Back up the application data directory before upgrading if you need to roll back.
+
+DLsite handles passwords and two-factor verification. The app stores the Play customer ID in SQLite and saves session cookies in a separate local JSON file. Treat that file as a password. When a session expires, sign in to the same account to resume the job. Never include cookies, passwords or serial numbers in bug reports.
 
 Audit logs are written to the app log directory. When reporting a bug, include the app version, affected work ID, steps to reproduce, and relevant audit log entries.
 

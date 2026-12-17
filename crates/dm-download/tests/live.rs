@@ -1,4 +1,6 @@
-use dm_api::{Credentials, DlsiteClient, DlsiteClientConfig, WorkId};
+#[path = "../../test_support/session.rs"]
+mod session;
+use dm_api::{DlsiteClient, DlsiteClientConfig, WorkId};
 use dm_download::{
     download_work_files, probe_download_file_metadata, CancellationToken, DownloadJobRequest,
     UnpackPolicy,
@@ -13,8 +15,6 @@ use std::{
 type TestResult = Result<(), Box<dyn Error>>;
 
 struct LiveEnv {
-    username: String,
-    password: String,
     work_id: WorkId,
     max_total_bytes: u64,
 }
@@ -28,10 +28,6 @@ impl LiveEnv {
         }
 
         Some(Self {
-            username: env_value("DMSITE_DOWNLOAD_TEST_USERNAME")
-                .or_else(|| env_value("DMSITE_API_TEST_USERNAME"))?,
-            password: env_value("DMSITE_DOWNLOAD_TEST_PASSWORD")
-                .or_else(|| env_value("DMSITE_API_TEST_PASSWORD"))?,
             work_id: env_value("DMSITE_DOWNLOAD_TEST_WORK_ID")
                 .or_else(|| env_value("DMSITE_API_TEST_SERIAL_REQUIRED_WORK_ID"))
                 .or_else(|| env_value("DMSITE_API_TEST_DIRECT_DOWNLOAD_WORK_ID"))
@@ -50,10 +46,7 @@ async fn live_downloads_pinned_small_work_to_temp_dir() -> TestResult {
     };
 
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
-    client
-        .login(&Credentials::new(env.username, env.password))
-        .await?;
-
+    session::restore(&client)?;
     let plan = client.download_plan(&env.work_id).await?;
     let mut expected_sizes = Vec::new();
 

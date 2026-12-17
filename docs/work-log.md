@@ -1409,3 +1409,23 @@
   preference wording to the existing name-language feature in both local and
   published release notes. Verified exact local/GitHub release-body agreement
   and whitespace; no code tests needed for this documentation-only change.
+
+## 2026-12-17 — WebView account cutover (#53)
+
+- Added explicit hard-cutover guidance in AGENTS.md following the sibling
+  repositories. The maintainer authorized a one-time account and secret reset.
+  SQLx upgrade and vault tests verify reset and retention across reopen.
+- Replaced password and TOTP submission with a private WebView, verified
+  customer identity and resumable job login. Removed old prompts, IPC,
+  parsing and fixtures. Developer probes read existing sessions. See
+  docs/designs/2026-12-17.00-webview-accounts.md for storage impact and QA.
+- The earlier Windows PoC passed automatic login, purchases, process restore
+  and a download range request without a challenge. The anonymous authorize
+  endpoint returned an empty array. Signed-in customer_id, reauthentication
+  on desktop and challenge handling still need live verification.
+- Verified on origin/main with cargo test --locked --workspace (210 passed,
+  live flags off), cargo clippy --locked --workspace --all-targets -- -D warnings,
+  cargo fmt --all --check, pnpm install --frozen-lockfile, pnpm check, pnpm test
+  (19 passed), pnpm build and git diff --check. A temporary isolated macOS
+  smoke on the dependency-refresh checkout opened and cancelled the new
+  sign-in window twice without opening the production database.

@@ -1,5 +1,13 @@
 # Next steps
 
+- [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — verify
+  signed-in Play customer IDs and automatic reauthentication across two accounts
+  using the QA profile, including a real Cloudflare challenge and Windows/Linux.
+  Announce the account reset before release. The Windows PoC passed the session,
+  purchases, fresh-process restore and one-byte download checks without a challenge.
+- For the next slice, compare Play v4 count, sales, works and signed downloads with v3.
+  Keep versioned purchase and download APIs on v3 for this login change.
+
 - Issue #50 shipped in stable 3.6.0: ZIP filenames honor explicit Unicode information;
   unlabeled names use strict CP932 directly; undecodable names fail without CP437 fallback. Synthetic
   extraction, encoding-error cleanup and decoded-path safety regressions pass.
@@ -41,7 +49,7 @@
   not a frozen old-layout comparison. Shared tokens live in
   `src/lib/styles/workspace.css`; Tailwind is enabled in production too.
 - Remaining platform checks include
-  cover Save image (download, save/cancel/write errors), MFA above other dialogs,
+  cover Save image (download, save/cancel/write errors), the sign-in window above other dialogs,
   and native Windows UI. macOS maintainer QA and the 3.5.0 Linux smoke check passed;
   broader browser coverage uses mocked native IPC.
 

@@ -30,15 +30,6 @@ impl CredentialRef {
         Ok(Self(value))
     }
 
-    pub fn account_password(account_id: &str) -> Result<Self> {
-        validate_identifier(account_id).map_err(CredentialsError::InvalidCredentialRef)?;
-        Self::new(format!("account:{account_id}:password"))
-    }
-
-    /// Reference for a stored DLsite session.
-    ///
-    /// Sessions are kept here rather than in the library database because a session cookie
-    /// grants the same access the password does, so it belongs at the same storage level.
     pub fn account_session(account_id: &str) -> Result<Self> {
         validate_identifier(account_id).map_err(CredentialsError::InvalidCredentialRef)?;
         Self::new(format!("account:{account_id}:session"))
@@ -56,9 +47,9 @@ impl fmt::Display for CredentialRef {
 }
 
 pub trait CredentialStore: Send + Sync {
-    fn save_password(&self, credential_ref: &CredentialRef, password: &str) -> Result<()>;
-    fn load_password(&self, credential_ref: &CredentialRef) -> Result<Option<String>>;
-    fn delete_password(&self, credential_ref: &CredentialRef) -> Result<()>;
+    fn save_session(&self, credential_ref: &CredentialRef, session: &str) -> Result<()>;
+    fn load_session(&self, credential_ref: &CredentialRef) -> Result<Option<String>>;
+    fn delete_session(&self, credential_ref: &CredentialRef) -> Result<()>;
 }
 
 #[derive(Debug, Clone)]
@@ -76,8 +67,17 @@ impl LocalCredentialStore {
             set_private_dir_permissions(parent)?;
         }
 
-        if !path.exists() {
-            write_password_file(&path, &PasswordFile::default())?;
+        // The legacy vault mixed account passwords and snapshots. No entry in
+        // that format has a verified customer ID. Retry cleanup on every open.
+        let reset = match fs::read(&path) {
+            Ok(bytes) => serde_json::from_slice::<serde_json::Value>(&bytes)?
+                .get("passwords")
+                .is_some(),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => true,
+            Err(error) => return Err(error.into()),
+        };
+        if reset {
+            write_session_file(&path, &SessionFile::default())?;
         }
 
         Ok(Self {
@@ -86,77 +86,83 @@ impl LocalCredentialStore {
         })
     }
 
+    /// Read a snapshot for a developer tool without creating or upgrading the vault.
+    pub fn read_session(path: &Path, account_id: &str) -> Result<Option<String>> {
+        let key = CredentialRef::account_session(account_id)?;
+        let mut file: SessionFile = serde_json::from_slice(&fs::read(path)?)?;
+        Ok(file.sessions.remove(key.as_str()))
+    }
+
     pub fn path(&self) -> &Path {
         &self.path
     }
 
-    fn load_file(&self) -> Result<PasswordFile> {
+    fn load_file(&self) -> Result<SessionFile> {
         match fs::read_to_string(&self.path) {
-            Ok(content) if content.trim().is_empty() => Ok(PasswordFile::default()),
+            Ok(content) if content.trim().is_empty() => Ok(SessionFile::default()),
             Ok(content) => Ok(serde_json::from_str(&content)?),
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(PasswordFile::default()),
+            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(SessionFile::default()),
             Err(error) => Err(error.into()),
         }
     }
 
-    fn save_file(&self, file: &PasswordFile) -> Result<()> {
-        write_password_file(&self.path, file)
+    fn save_file(&self, file: &SessionFile) -> Result<()> {
+        write_session_file(&self.path, file)
     }
 }
 
 impl CredentialStore for LocalCredentialStore {
-    fn save_password(&self, credential_ref: &CredentialRef, password: &str) -> Result<()> {
+    fn save_session(&self, credential_ref: &CredentialRef, session: &str) -> Result<()> {
         let _guard = self
             .file_lock
             .lock()
             .map_err(|_| CredentialsError::StorePoisoned)?;
         let mut file = self.load_file()?;
 
-        file.passwords
-            .insert(credential_ref.as_str().to_owned(), password.to_owned());
+        file.sessions
+            .insert(credential_ref.as_str().to_owned(), session.to_owned());
         self.save_file(&file)
     }
 
-    fn load_password(&self, credential_ref: &CredentialRef) -> Result<Option<String>> {
+    fn load_session(&self, credential_ref: &CredentialRef) -> Result<Option<String>> {
         let _guard = self
             .file_lock
             .lock()
             .map_err(|_| CredentialsError::StorePoisoned)?;
         Ok(self
             .load_file()?
-            .passwords
+            .sessions
             .get(credential_ref.as_str())
             .cloned())
     }
 
-    fn delete_password(&self, credential_ref: &CredentialRef) -> Result<()> {
+    fn delete_session(&self, credential_ref: &CredentialRef) -> Result<()> {
         let _guard = self
             .file_lock
             .lock()
             .map_err(|_| CredentialsError::StorePoisoned)?;
         let mut file = self.load_file()?;
 
-        file.passwords.remove(credential_ref.as_str());
+        file.sessions.remove(credential_ref.as_str());
         self.save_file(&file)
     }
 }
 
 #[derive(Debug, Default, Serialize, Deserialize)]
-struct PasswordFile {
-    #[serde(default)]
-    passwords: HashMap<String, String>,
+struct SessionFile {
+    sessions: HashMap<String, String>,
 }
 
 #[derive(Clone, Default)]
 pub struct InMemoryCredentialStore {
-    passwords: Arc<Mutex<HashMap<CredentialRef, String>>>,
+    sessions: Arc<Mutex<HashMap<CredentialRef, String>>>,
 }
 
 impl fmt::Debug for InMemoryCredentialStore {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("InMemoryCredentialStore")
-            .field("passwords", &"<redacted>")
+            .field("sessions", &"<redacted>")
             .finish()
     }
 }
@@ -168,34 +174,34 @@ impl InMemoryCredentialStore {
 }
 
 impl CredentialStore for InMemoryCredentialStore {
-    fn save_password(&self, credential_ref: &CredentialRef, password: &str) -> Result<()> {
-        let mut passwords = self
-            .passwords
+    fn save_session(&self, credential_ref: &CredentialRef, session: &str) -> Result<()> {
+        let mut sessions = self
+            .sessions
             .lock()
             .map_err(|_| CredentialsError::StorePoisoned)?;
-        passwords.insert(credential_ref.clone(), password.to_owned());
+        sessions.insert(credential_ref.clone(), session.to_owned());
         Ok(())
     }
 
-    fn load_password(&self, credential_ref: &CredentialRef) -> Result<Option<String>> {
-        let passwords = self
-            .passwords
+    fn load_session(&self, credential_ref: &CredentialRef) -> Result<Option<String>> {
+        let sessions = self
+            .sessions
             .lock()
             .map_err(|_| CredentialsError::StorePoisoned)?;
-        Ok(passwords.get(credential_ref).cloned())
+        Ok(sessions.get(credential_ref).cloned())
     }
 
-    fn delete_password(&self, credential_ref: &CredentialRef) -> Result<()> {
-        let mut passwords = self
-            .passwords
+    fn delete_session(&self, credential_ref: &CredentialRef) -> Result<()> {
+        let mut sessions = self
+            .sessions
             .lock()
             .map_err(|_| CredentialsError::StorePoisoned)?;
-        passwords.remove(credential_ref);
+        sessions.remove(credential_ref);
         Ok(())
     }
 }
 
-fn write_password_file(path: &Path, file: &PasswordFile) -> Result<()> {
+fn write_session_file(path: &Path, file: &SessionFile) -> Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
         set_private_dir_permissions(parent)?;
@@ -279,10 +285,31 @@ mod tests {
     use super::*;
 
     #[test]
-    fn creates_account_password_reference() -> Result<()> {
-        let credential_ref = CredentialRef::account_password("local-account-id")?;
+    fn cutover_removes_only_the_legacy_vault_once() -> Result<()> {
+        let dir = tempfile::tempdir()?;
+        let path = dir.path().join("vault.json");
+        fs::write(
+            &path,
+            r#"{"passwords":{"account:a:password":"old","account:a:session":"old"}}"#,
+        )?;
+        let store = LocalCredentialStore::open(&path)?;
+        assert!(!fs::read_to_string(&path)?.contains("old"));
+        let key = CredentialRef::account_session("a")?;
+        store.save_session(&key, "fresh")?;
+        assert_eq!(
+            LocalCredentialStore::open(path)?
+                .load_session(&key)?
+                .as_deref(),
+            Some("fresh")
+        );
+        Ok(())
+    }
 
-        assert_eq!(credential_ref.as_str(), "account:local-account-id:password");
+    #[test]
+    fn creates_account_session_reference() -> Result<()> {
+        let credential_ref = CredentialRef::account_session("local-account-id")?;
+
+        assert_eq!(credential_ref.as_str(), "account:local-account-id:session");
 
         Ok(())
     }
@@ -294,30 +321,30 @@ mod tests {
             Err(CredentialsError::InvalidCredentialRef(_))
         ));
         assert!(matches!(
-            CredentialRef::account_password(""),
+            CredentialRef::account_session(""),
             Err(CredentialsError::InvalidCredentialRef(_))
         ));
         assert!(matches!(
-            CredentialRef::new("account\0password"),
+            CredentialRef::new("account\0session"),
             Err(CredentialsError::InvalidCredentialRef(_))
         ));
     }
 
     #[test]
-    fn in_memory_store_round_trips_passwords() -> Result<()> {
+    fn in_memory_store_round_trips_sessions() -> Result<()> {
         let store = InMemoryCredentialStore::new();
-        let credential_ref = CredentialRef::account_password("account-a")?;
+        let credential_ref = CredentialRef::account_session("account-a")?;
 
-        assert_eq!(store.load_password(&credential_ref)?, None);
+        assert_eq!(store.load_session(&credential_ref)?, None);
 
-        store.save_password(&credential_ref, "secret")?;
+        store.save_session(&credential_ref, "secret")?;
         assert_eq!(
-            store.load_password(&credential_ref)?,
+            store.load_session(&credential_ref)?,
             Some("secret".to_owned())
         );
 
-        store.delete_password(&credential_ref)?;
-        assert_eq!(store.load_password(&credential_ref)?, None);
+        store.delete_session(&credential_ref)?;
+        assert_eq!(store.load_session(&credential_ref)?, None);
 
         Ok(())
     }
@@ -325,37 +352,37 @@ mod tests {
     #[test]
     fn in_memory_store_delete_is_idempotent() -> Result<()> {
         let store = InMemoryCredentialStore::new();
-        let credential_ref = CredentialRef::account_password("account-a")?;
+        let credential_ref = CredentialRef::account_session("account-a")?;
 
-        store.delete_password(&credential_ref)?;
-        store.delete_password(&credential_ref)?;
+        store.delete_session(&credential_ref)?;
+        store.delete_session(&credential_ref)?;
 
         Ok(())
     }
 
     #[test]
-    fn local_store_round_trips_passwords_across_reopen() -> Result<()> {
+    fn local_store_round_trips_sessions_across_reopen() -> Result<()> {
         let directory = tempfile::tempdir()?;
         let path = directory.path().join("credentials").join("vault.json");
-        let credential_ref = CredentialRef::account_password("account-a")?;
+        let credential_ref = CredentialRef::account_session("account-a")?;
 
         let store = LocalCredentialStore::open(&path)?;
-        assert_eq!(store.load_password(&credential_ref)?, None);
+        assert_eq!(store.load_session(&credential_ref)?, None);
 
-        store.save_password(&credential_ref, "secret")?;
+        store.save_session(&credential_ref, "secret")?;
         assert_eq!(
-            store.load_password(&credential_ref)?,
+            store.load_session(&credential_ref)?,
             Some("secret".to_owned())
         );
 
         let reopened = LocalCredentialStore::open(&path)?;
         assert_eq!(
-            reopened.load_password(&credential_ref)?,
+            reopened.load_session(&credential_ref)?,
             Some("secret".to_owned())
         );
 
-        reopened.delete_password(&credential_ref)?;
-        assert_eq!(store.load_password(&credential_ref)?, None);
+        reopened.delete_session(&credential_ref)?;
+        assert_eq!(store.load_session(&credential_ref)?, None);
 
         Ok(())
     }
@@ -364,10 +391,10 @@ mod tests {
     fn local_store_delete_is_idempotent() -> Result<()> {
         let directory = tempfile::tempdir()?;
         let store = LocalCredentialStore::open(directory.path().join("vault.json"))?;
-        let credential_ref = CredentialRef::account_password("account-a")?;
+        let credential_ref = CredentialRef::account_session("account-a")?;
 
-        store.delete_password(&credential_ref)?;
-        store.delete_password(&credential_ref)?;
+        store.delete_session(&credential_ref)?;
+        store.delete_session(&credential_ref)?;
 
         Ok(())
     }
@@ -395,12 +422,12 @@ mod tests {
     #[test]
     fn trait_object_supports_swappable_stores() -> Result<()> {
         let store: Box<dyn CredentialStore> = Box::new(InMemoryCredentialStore::new());
-        let credential_ref = CredentialRef::account_password("account-a")?;
+        let credential_ref = CredentialRef::account_session("account-a")?;
 
-        store.save_password(&credential_ref, "secret")?;
+        store.save_session(&credential_ref, "secret")?;
 
         assert_eq!(
-            store.load_password(&credential_ref)?,
+            store.load_session(&credential_ref)?,
             Some("secret".to_owned())
         );
 

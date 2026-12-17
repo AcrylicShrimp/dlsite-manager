@@ -5,10 +5,7 @@
   import Button from "$lib/components/workspace/Button.svelte";
   import Modal from "$lib/components/workspace/Modal.svelte";
   import type { Account, JobSnapshot } from "$lib/model/types";
-  import {
-    credentialedAccountCount,
-    enabledAccountCount,
-  } from "$lib/utils/accounts";
+  import { enabledAccountCount } from "$lib/utils/accounts";
   import AccountEditor from "./AccountEditor.svelte";
   import AccountSourceRow from "./AccountSourceRow.svelte";
 
@@ -27,8 +24,6 @@
     jobsLoading = false,
     editingAccountId = null,
     label = $bindable(""),
-    loginName = $bindable(""),
-    password = $bindable(""),
     syncingCount = 0,
     syncAllDisabled = false,
     getActiveSyncJob,
@@ -50,8 +45,6 @@
     jobsLoading?: boolean;
     editingAccountId?: string | null;
     label?: string;
-    loginName?: string;
-    password?: string;
     syncingCount?: number;
     syncAllDisabled?: boolean;
     getActiveSyncJob: (accountId: string) => JobSnapshot | null;
@@ -116,7 +109,7 @@
     </p>{:else if !accounts.length}<p
       class="dm:py-10 dm:text-center dm:text-draft-dim"
     >
-      No accounts
+      Add a DLsite account and sync to load your purchases. If you upgraded, sign in again. Local downloads and tags are kept.
     </p>{:else}
     {#each accounts as account (account.id)}<AccountSourceRow
         {account}
@@ -142,9 +135,6 @@
       editing={Boolean(editingAccountId)}
       {saving}
       bind:label
-      bind:loginName
-      bind:password
-      {onReset}
       onSave={save}
     />
     {#if selectedAccount}<div

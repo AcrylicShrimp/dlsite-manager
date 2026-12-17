@@ -41,8 +41,6 @@
   let query = $state("");
   let filtersOpen = $state(false);
   let label = $state("Primary DLsite account");
-  let loginName = $state("primary@example.test");
-  let password = $state("");
   let editingAccountId = $state<string | null>("primary");
   let libraryRoot = $state("/Users/example/Library/DLsite Manager Collection");
   let downloadRoot = $state("/Users/example/Downloads/DLsite Staging");
@@ -114,8 +112,6 @@
   function edit(a: Account) {
     editingAccountId = a.id;
     label = a.label;
-    loginName = a.loginName ?? "";
-    password = "";
   }
 </script>
 
@@ -204,8 +200,6 @@
         accounts={data.accounts}
         {editingAccountId}
         bind:label
-        bind:loginName
-        bind:password
         syncingCount={data.accounts.length ? 1 : 0}
         getActiveSyncJob={(id) =>
           data.jobs.find(
@@ -223,8 +217,6 @@
         onReset={() => {
           editingAccountId = null;
           label = "";
-          loginName = "";
-          password = "";
         }}
         onSave={(e) => {
           e.preventDefault();

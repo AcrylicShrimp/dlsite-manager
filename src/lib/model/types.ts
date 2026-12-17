@@ -14,8 +14,7 @@ export type AppInfo = {
 export type Account = {
   id: string;
   label: string;
-  loginName: string | null;
-  hasCredential: boolean;
+  hasSession: boolean;
   enabled: boolean;
   createdAt: string;
   updatedAt: string;
@@ -168,19 +167,6 @@ export type LocalWorkImportReport = {
 export type BulkDownloadDialog = {
   kind: "confirm" | "notice";
   preview: BulkWorkDownloadPreview;
-};
-
-export type TwoFactorRequest = {
-  requestId: string;
-  accountId: string;
-  accountLabel: string;
-  attempt: number;
-  previousCodeRejected: boolean;
-  jobId: string;
-};
-
-export type TwoFactorClosed = {
-  requestId: string;
 };
 
 export type ConfirmationDialog = {

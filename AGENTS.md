@@ -116,6 +116,16 @@ Avoid:
 
 If a simple direct implementation is enough, use it.
 
+### Prefer Hard Cutovers
+
+Prefer hard cutovers and structural simplicity when replacing a design or contract.
+
+- Replace the old path completely. Update callers, tests, fixtures, and documentation together.
+- Remove obsolete implementations. Avoid compatibility shims, aliases, fallback modes, and parallel execution paths unless explicitly required.
+- Temporary breakage during a refactor is acceptable. Finish with one clear implementation and restore normal validation.
+- Choose the smaller design when compatibility would add unnecessary indirection. Explain what became simpler and any compatibility exceptions.
+- A hard cutover does not authorize deleting user data. Preserve unrelated data and confirm irreversible data loss unless already authorized.
+
 ## 7. Keep Changes Reviewable
 
 Make changes in coherent steps.

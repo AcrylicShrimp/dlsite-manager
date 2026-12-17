@@ -23,8 +23,6 @@ export type SaveSettingsRequest = {
 export type SaveAccountRequest = {
   id: string | null;
   label: string;
-  loginName: string | null;
-  password: string | null;
 };
 
 export type ProductListRequest = {
@@ -52,7 +50,6 @@ export type BulkWorkDownloadRequest = Omit<
 export type StartWorkDownloadRequest = {
   workId: string;
   accountId: string | null;
-  password: string | null;
   unpackPolicy: "keepArchives" | "unpackWhenRecognized";
   replaceExisting: boolean;
 };
@@ -116,9 +113,9 @@ export function setProductCustomTags(workId: string, tags: string[]) {
   });
 }
 
-export function startAccountSync(accountId: string, password: string | null) {
+export function startAccountSync(accountId: string) {
   return invoke<StartJobResponse>("start_account_sync", {
-    request: { accountId, password },
+    request: { accountId },
   });
 }
 
@@ -174,16 +171,6 @@ export function getAuditLogDir() {
 
 export function openAuditLogDir() {
   return invoke<void>("open_audit_log_dir");
-}
-
-export function submitTwoFactorCode(requestId: string, code: string) {
-  return invoke<void>("submit_two_factor_code", {
-    request: { requestId, code },
-  });
-}
-
-export function cancelTwoFactor(requestId: string) {
-  return invoke<void>("cancel_two_factor", { request: { requestId } });
 }
 
 export const saveProductCover = (workId: string) =>

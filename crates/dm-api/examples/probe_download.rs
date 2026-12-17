@@ -1,5 +1,7 @@
+#[path = "../../test_support/session.rs"]
+mod session;
 use dm_api::{
-    ContentQuery, Credentials, DlsiteClient, DlsiteClientConfig, DownloadByteRange, DownloadPlan,
+    ContentQuery, DlsiteClient, DlsiteClientConfig, DownloadByteRange, DownloadPlan,
     DownloadResolution, WorkId,
 };
 use std::{env, error::Error, path::PathBuf};
@@ -9,8 +11,6 @@ use url::Url;
 async fn main() -> Result<(), Box<dyn Error>> {
     load_dotenv();
 
-    let username = env::var("DMSITE_API_TEST_USERNAME")?;
-    let password = env::var("DMSITE_API_TEST_PASSWORD")?;
     let cases = [
         (
             "direct",
@@ -27,7 +27,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     ];
 
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
-    client.login(&Credentials::new(username, password)).await?;
+    session::restore(&client)?;
     let count = client.content_count(ContentQuery::default()).await?;
 
     println!(

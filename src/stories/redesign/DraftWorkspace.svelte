@@ -70,8 +70,6 @@
   let accountEnabled = $state(true);
   let accountId = $state<string | null>(null);
   let accountLabel = $state("");
-  let loginName = $state("");
-  let password = $state("");
   let libraryRoot = $state("/Users/example/Library/DLsite Manager Collection");
   let downloadRoot = $state("/Users/example/Downloads/DLsite Staging");
   let savedLibrary = $state("/Users/example/Library/DLsite Manager Collection");
@@ -198,8 +196,6 @@
     accountEnabled = a?.enabled ?? true;
     accountId = a?.id ?? null;
     accountLabel = a?.label ?? "";
-    loginName = a?.loginName ?? "";
-    password = "";
     void open("account");
   }
   function cancel(j: JobSnapshot) {
@@ -245,9 +241,7 @@
     const a: Account = {
       id: accountId ?? `preview-account-${accounts.length}`,
       label: accountLabel,
-      loginName: valueOrNull(loginName),
-      hasCredential:
-        Boolean(valueOrNull(password)) || Boolean(existing?.hasCredential),
+      hasSession: existing?.hasSession ?? true,
       enabled: accountEnabled,
       createdAt: existing?.createdAt ?? "2026-09-28T00:00:00Z",
       updatedAt: "2026-09-28T00:00:00Z",
@@ -824,21 +818,6 @@
             bind:value={accountLabel}
             required
             placeholder="e.g. Personal"
-          /></label
-        ><label
-          >Email or username<input
-            class="dm:draft-focus-field"
-            bind:value={loginName}
-            autocomplete="username"
-            spellcheck={false}
-          /></label
-        ><label
-          >Password<input
-            class="dm:draft-focus-field"
-            type="password"
-            bind:value={password}
-            placeholder={accountId ? "Leave blank to keep saved password" : ""}
-            autocomplete="new-password"
           /></label
         >{#if accountId}<label class="check-field"
             ><input

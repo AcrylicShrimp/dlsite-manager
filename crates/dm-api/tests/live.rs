@@ -1,5 +1,7 @@
+#[path = "../../test_support/session.rs"]
+mod session;
 use dm_api::{
-    ContentQuery, Credentials, DlsiteClient, DlsiteClientConfig, DmApiError, DownloadByteRange,
+    ContentQuery, DlsiteClient, DlsiteClientConfig, DmApiError, DownloadByteRange,
     DownloadFileKind, DownloadPlan, DownloadResolution, WorkId,
 };
 use std::{collections::BTreeSet, env, error::Error, path::PathBuf};
@@ -7,8 +9,6 @@ use std::{collections::BTreeSet, env, error::Error, path::PathBuf};
 type TestResult = Result<(), Box<dyn Error>>;
 
 struct LiveEnv {
-    username: String,
-    password: String,
     owned_work_id: Option<WorkId>,
     direct_download_work_id: Option<WorkId>,
     split_download_work_id: Option<WorkId>,
@@ -25,8 +25,6 @@ impl LiveEnv {
         }
 
         Some(Self {
-            username: env::var("DMSITE_API_TEST_USERNAME").ok()?,
-            password: env::var("DMSITE_API_TEST_PASSWORD").ok()?,
             owned_work_id: optional_work_id("DMSITE_API_TEST_OWNED_WORK_ID"),
             direct_download_work_id: optional_work_id("DMSITE_API_TEST_DIRECT_DOWNLOAD_WORK_ID"),
             split_download_work_id: optional_work_id("DMSITE_API_TEST_SPLIT_DOWNLOAD_WORK_ID"),
@@ -39,10 +37,6 @@ impl LiveEnv {
                 .map(WorkId::from)
                 .collect(),
         })
-    }
-
-    fn credentials(&self) -> Credentials {
-        Credentials::new(self.username.clone(), self.password.clone())
     }
 }
 
@@ -80,12 +74,14 @@ async fn live_public_product_metadata() -> TestResult {
 
 #[tokio::test]
 async fn live_login_count_and_session_reuse() -> TestResult {
-    let Some(env) = LiveEnv::load() else {
+    let Some(_) = LiveEnv::load() else {
         return Ok(());
     };
 
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
-    let snapshot = client.login(&env.credentials()).await?;
+    session::restore(&client)?;
+    let customer = client.customer_id().await?.ok_or("missing customer")?;
+    let snapshot = client.export_session()?;
     let count = client.content_count(ContentQuery::default()).await?;
 
     assert!(count.user > 0);
@@ -97,6 +93,7 @@ async fn live_login_count_and_session_reuse() -> TestResult {
     let reused_count = reused.content_count(ContentQuery::default()).await?;
 
     assert_eq!(count.user, reused_count.user);
+    assert!(reused.customer_id().await?.as_ref() == Some(&customer));
 
     Ok(())
 }
@@ -108,7 +105,7 @@ async fn live_sales_and_works() -> TestResult {
     };
 
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
-    client.login(&env.credentials()).await?;
+    session::restore(&client)?;
 
     let count = client.content_count(ContentQuery::default()).await?;
     let sales = client.sales(ContentQuery::default()).await?;
@@ -166,7 +163,7 @@ async fn live_download_resolution_probe() -> TestResult {
     };
 
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
-    client.login(&env.credentials()).await?;
+    session::restore(&client)?;
 
     let probe = client.probe_download(&work_id).await?;
     assert_ne!(probe.initial.status, 0);
@@ -189,7 +186,7 @@ async fn live_download_resolution_pinned_cases() -> TestResult {
     };
 
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
-    client.login(&env.credentials()).await?;
+    session::restore(&client)?;
 
     if let Some(work_id) = env.direct_download_work_id {
         let resolution = client.resolve_download(&work_id).await?;

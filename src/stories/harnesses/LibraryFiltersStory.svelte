@@ -8,8 +8,7 @@
     {
       id: "primary",
       label: "Primary",
-      loginName: "primary@example.test",
-      hasCredential: true,
+      hasSession: true,
       enabled: true,
       createdAt: "2026-01-01T00:00:00Z",
       updatedAt: "2026-05-21T00:00:00Z",
@@ -19,8 +18,7 @@
     {
       id: "archive",
       label: "Archive Account With A Long Label",
-      loginName: "archive@example.test",
-      hasCredential: true,
+      hasSession: true,
       enabled: true,
       createdAt: "2026-01-01T00:00:00Z",
       updatedAt: "2026-05-21T00:00:00Z",

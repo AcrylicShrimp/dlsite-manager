@@ -86,11 +86,7 @@
         >데이터<select aria-label="데이터" bind:value={scenario}
           ><option value="populated">기본 · 오류 포함</option><option
             value="long">긴 목록</option
-          ><option value="empty">빈 화면</option><option value="mfa"
-            >MFA · 코드 입력</option
-          ><option value="mfa-rejected">MFA · 코드 거절</option><option
-            value="mfa-submitting">MFA · 확인 중</option
-          ></select
+          ><option value="empty">빈 화면</option></select
         ></label
       ><label
         >창 크기<select aria-label="창 크기" bind:value={size}

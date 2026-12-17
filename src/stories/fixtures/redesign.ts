@@ -16,9 +16,6 @@ export const scenarios = [
   "populated",
   "long",
   "empty",
-  "mfa",
-  "mfa-rejected",
-  "mfa-submitting",
 ] as const;
 export type Scenario = (typeof scenarios)[number];
 export const views: View[] = [

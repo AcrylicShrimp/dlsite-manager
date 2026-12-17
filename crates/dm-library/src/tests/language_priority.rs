@@ -4,7 +4,7 @@ use dm_storage::{AppSettingsPatch, LanguagePriority};
 #[tokio::test]
 async fn paginated_candidates_and_bulk_selection_keep_one_priority_snapshot() -> Result<()> {
     let library = migrated_library().await?;
-    library.save_account(save_account_request(false)).await?;
+    add_test_account(&library).await?;
     let count = BULK_DOWNLOAD_PAGE_LIMIT + 5;
     let works = (0..count)
         .map(|i| {

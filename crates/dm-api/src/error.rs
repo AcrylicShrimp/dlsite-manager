@@ -5,21 +5,10 @@ pub type Result<T> = std::result::Result<T, DmApiError>;
 
 #[derive(Debug, thiserror::Error)]
 pub enum DmApiError {
-    #[error("credentials are incorrect")]
-    InvalidCredentials,
+    #[error("DLsite did not return a customer ID for the saved session")]
+    MissingCustomerId,
     #[error("not authorized")]
     NotAuthorized,
-    #[error("two-factor verification is required")]
-    TwoFactorRequired,
-    #[error("two-factor verification code was rejected")]
-    InvalidTwoFactorCode,
-    #[error("two-factor challenge form at {page} could not be read: {body_snippet:?}")]
-    TwoFactorFormNotRecognized {
-        page: Url,
-        body_snippet: Option<String>,
-    },
-    #[error("XSRF-TOKEN not found in cookie jar")]
-    XsrfTokenNotFound,
     #[error("Location header not found for {endpoint}")]
     LocationHeaderMissing { endpoint: Url },
     #[error("invalid Location header for {endpoint}: {location}")]

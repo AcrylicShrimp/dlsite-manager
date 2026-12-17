@@ -203,9 +203,7 @@
             ...(previous ?? fixture.accounts[0]),
             id: request.id ?? crypto.randomUUID(),
             label: request.label,
-            loginName: request.loginName,
-            hasCredential:
-              Boolean(request.password) || Boolean(previous?.hasCredential),
+            hasSession: previous?.hasSession ?? true,
           } satisfies Account;
           accounts = [...accounts.filter((a) => a.id !== account.id), account];
           return account;
@@ -303,8 +301,6 @@
             "open_external_url",
             "open_work_download",
             "open_audit_log_dir",
-            "submit_two_factor_code",
-            "cancel_two_factor",
           ].includes(command)
         )
           return;

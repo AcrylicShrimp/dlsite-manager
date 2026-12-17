@@ -27,13 +27,3 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const Current: Story = { args: { variant: "current" } };
 export const Draft: Story = {};
-
-export const TwoFactorRequired: Story = {
-  args: { initialView: "accounts", initialScenario: "mfa" },
-};
-export const TwoFactorRejected: Story = {
-  args: { initialView: "accounts", initialScenario: "mfa-rejected" },
-};
-export const TwoFactorSubmitting: Story = {
-  args: { initialView: "accounts", initialScenario: "mfa-submitting" },
-};

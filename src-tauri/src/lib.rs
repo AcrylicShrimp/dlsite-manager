@@ -8,10 +8,9 @@ use dm_library::{
     BulkWorkDownloadPreviewProgress, BulkWorkDownloadPreviewProgressSink,
     BulkWorkDownloadPreviewRequest, BulkWorkDownloadProgress, BulkWorkDownloadProgressSink,
     BulkWorkDownloadReport, BulkWorkDownloadRequest, DlsitePublicMetadataSource, DlsiteSyncSource,
-    DlsiteWorkDownloadSource, Library, LocalWorkImportReport, LocalWorkImportRequest,
-    SaveAccountRequest, SyncProgress, SyncProgressSink, WorkDownloadMarkRequest,
-    WorkDownloadProgress, WorkDownloadProgressSink, WorkDownloadRemovalRequest,
-    WorkDownloadRequest,
+    DlsiteWorkDownloadSource, Library, LocalWorkImportReport, LocalWorkImportRequest, SyncProgress,
+    SyncProgressSink, WorkDownloadMarkRequest, WorkDownloadProgress, WorkDownloadProgressSink,
+    WorkDownloadRemovalRequest, WorkDownloadRequest,
 };
 use dm_storage::{
     Account, AppSettings, AppSettingsPatch, LanguagePriority, ProductAgeCategory,
@@ -35,8 +34,8 @@ use tracing_subscriber::prelude::*;
 
 mod desktop;
 mod diagnostics;
-mod two_factor;
-use two_factor::{JobTwoFactorPrompt, TwoFactorPrompts};
+mod web_login;
+use web_login::LoginWindow;
 
 struct AppState {
     storage: Storage,
@@ -44,7 +43,7 @@ struct AppState {
     jobs: JobManager,
     audit: AuditLogger,
     download_reservations: DownloadReservations,
-    two_factor_prompts: TwoFactorPrompts,
+    login_window: tokio::sync::Mutex<()>,
 }
 
 const WORK_DOWNLOAD_PROGRESS_EVENT_INTERVAL: Duration = Duration::from_secs(1);
@@ -238,12 +237,9 @@ async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountDto>, St
             let mut dtos = Vec::with_capacity(accounts.len());
 
             for account in accounts {
-                let has_credential = state
-                    .library
-                    .account_has_saved_password(&account)
-                    .map_err(command_error)?;
+                let has_session = state.library.has_session(&account).map_err(command_error)?;
 
-                dtos.push(AccountDto::from_account(account, has_credential));
+                dtos.push(AccountDto::from_account(account, has_session));
             }
 
             Ok(dtos)
@@ -253,64 +249,32 @@ async fn list_accounts(state: State<'_, AppState>) -> Result<Vec<AccountDto>, St
 
 #[tauri::command]
 async fn save_account(
+    app: AppHandle,
     state: State<'_, AppState>,
     request: SaveAccountCommandRequest,
 ) -> Result<AccountDto, String> {
-    let diagnostic_operation = state.audit.operation("save_account");
-    diagnostic_operation
+    state
+        .audit
+        .operation("save_account")
         .command(async {
-            let request = match request.into_library_request() {
-                Ok(request) => request,
-                Err(error) => {
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::failed("account.save", "Failed to validate account")
-                            .with_error(Some("validation"), error.clone()),
-                    )
-                    .await;
-                    return Err(error);
-                }
+            let label = normalize_label(request.label)?;
+            let result = match normalize_optional_id(request.id)? {
+                Some(id) => state.library.rename_account(&id, label).await,
+                None => state.library.add_account(label, &LoginWindow(app)).await,
             };
-            let details = json!({
-                "accountId": request.id.clone(),
-                "hasLoginName": request.login_name.is_some(),
-                "hasPassword": request.password.is_some(),
-            });
-            let result = state.library.save_account(request).await;
-
-            match result {
-                Ok(account) => {
-                    let has_credential = state
-                        .library
-                        .account_has_saved_password(&account)
-                        .map_err(command_error)?;
-
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::succeeded("account.save", "Saved account").with_details(
-                            json!({
-                                "accountId": account.id.clone(),
-                                "label": account.label.clone(),
-                                "hasCredential": has_credential,
-                                "enabled": account.enabled,
-                            }),
-                        ),
-                    )
-                    .await;
-                    Ok(AccountDto::from_account(account, has_credential))
-                }
-                Err(error) => {
-                    let message = command_error(error);
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::failed("account.save", "Failed to save account")
-                            .with_error(Some("library"), message.clone())
-                            .with_details(details),
-                    )
-                    .await;
-                    Err(message)
-                }
-            }
+            let account = result.map_err(|error| {
+                let message = error.support_message();
+                command_error(error);
+                message
+            })?;
+            let saved = state.library.has_session(&account).map_err(command_error)?;
+            record_audit(
+                &state.audit,
+                AuditEvent::succeeded("account.save", "Saved account")
+                    .with_details(json!({"accountId":account.id,"enabled":account.enabled})),
+            )
+            .await;
+            Ok(AccountDto::from_account(account, saved))
         })
         .await
 }
@@ -599,80 +563,6 @@ async fn set_product_custom_tags(
         .await
 }
 
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct SubmitTwoFactorCodeRequest {
-    request_id: String,
-    code: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct CancelTwoFactorRequest {
-    request_id: String,
-}
-
-/// Hands a verification code to the job waiting on `requestId`.
-///
-/// The code is never logged or audited; only the fact that a code was supplied is.
-#[tauri::command]
-async fn submit_two_factor_code(
-    state: State<'_, AppState>,
-    request: SubmitTwoFactorCodeRequest,
-) -> Result<(), String> {
-    let diagnostic_operation = state.audit.operation("submit_two_factor_code");
-    diagnostic_operation
-        .command(async {
-            let code = request.code.trim().to_owned();
-
-            if code.is_empty() {
-                return Err("Verification code must not be empty".to_owned());
-            }
-
-            if !state
-                .two_factor_prompts
-                .answer(&request.request_id, Some(code))
-            {
-                return Err("This verification request is no longer waiting for a code".to_owned());
-            }
-
-            record_audit(
-                &state.audit,
-                AuditEvent::succeeded("account.login.twoFactor", "Submitted two-factor code")
-                    .with_details(json!({ "requestId": request.request_id })),
-            )
-            .await;
-
-            Ok(())
-        })
-        .await
-}
-
-#[tauri::command]
-async fn cancel_two_factor(
-    state: State<'_, AppState>,
-    request: CancelTwoFactorRequest,
-) -> Result<(), String> {
-    let diagnostic_operation = state.audit.operation("cancel_two_factor");
-    diagnostic_operation
-        .command(async {
-            state.two_factor_prompts.answer(&request.request_id, None);
-
-            record_audit(
-                &state.audit,
-                AuditEvent::succeeded(
-                    "account.login.twoFactor",
-                    "Cancelled two-factor verification",
-                )
-                .with_details(json!({ "requestId": request.request_id })),
-            )
-            .await;
-
-            Ok(())
-        })
-        .await
-}
-
 #[tauri::command]
 async fn start_account_sync(
     app: AppHandle,
@@ -689,22 +579,6 @@ async fn start_account_sync(
                         &state.audit,
                         AuditEvent::failed("account.sync.queue", "Failed to validate account sync")
                             .with_error(Some("validation"), error.clone()),
-                    )
-                    .await;
-                    return Err(error);
-                }
-            };
-            let password = match normalize_secret(request.password) {
-                Ok(password) => password,
-                Err(error) => {
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::failed(
-                            "account.sync.queue",
-                            "Failed to validate account sync secret",
-                        )
-                        .with_error(Some("validation"), error.clone())
-                        .with_details(json!({ "accountId": account_id })),
                     )
                     .await;
                     return Err(error);
@@ -731,7 +605,6 @@ async fn start_account_sync(
             }
 
             let job_account_id = account_id.clone();
-            let two_factor_prompts = state.two_factor_prompts.clone();
             let job_id = state.jobs.spawn(
                 "accountSync",
                 format!("Sync {job_account_id}"),
@@ -747,16 +620,14 @@ async fn start_account_sync(
                     let progress_sink = JobSyncProgressSink {
                         context: context.clone(),
                     };
-                    let two_factor_prompt =
-                        JobTwoFactorPrompt::new(app, two_factor_prompts, context.clone());
+                    let login = LoginWindow(app);
                     let report = library
                         .sync_account_with_source(
                             AccountSyncRequest {
                                 account_id: &job_account_id,
-                                password: password.as_deref(),
                                 cancellation_token: Some(context.cancellation_token()),
                                 progress_sink: Some(&progress_sink),
-                                two_factor_prompt: Some(&two_factor_prompt),
+                                web_login: Some(&login),
                             },
                             &source,
                         )
@@ -866,22 +737,6 @@ async fn start_work_download(
                         AuditEvent::failed(
                             "work.download.queue",
                             "Failed to validate download account",
-                        )
-                        .with_error(Some("validation"), error.clone())
-                        .with_details(json!({ "workId": work_id })),
-                    )
-                    .await;
-                    return Err(error);
-                }
-            };
-            let password = match normalize_secret(request.password) {
-                Ok(password) => password,
-                Err(error) => {
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::failed(
-                            "work.download.queue",
-                            "Failed to validate download secret",
                         )
                         .with_error(Some("validation"), error.clone())
                         .with_details(json!({ "workId": work_id })),
@@ -1008,8 +863,7 @@ async fn start_work_download(
 
             let job_work_id = work_id.clone();
             let audit_account_id = account_id.clone();
-            let two_factor_prompts = state.two_factor_prompts.clone();
-            let two_factor_app = app.clone();
+            let login_app = app.clone();
             let job_id = state.jobs.spawn(
                 "workDownload",
                 format!("Download {job_work_id}"),
@@ -1022,24 +876,19 @@ async fn start_work_download(
                     })?;
                     let source = DlsiteWorkDownloadSource::new(client);
                     let progress_sink = JobWorkDownloadProgressSink::new(context.clone());
-                    let two_factor_prompt = JobTwoFactorPrompt::new(
-                        two_factor_app,
-                        two_factor_prompts,
-                        context.clone(),
-                    );
+                    let login = LoginWindow(login_app);
                     let report = library
                         .download_work_with_source(
                             WorkDownloadRequest {
                                 work_id: &job_work_id,
                                 account_id: account_id.as_deref(),
-                                password: password.as_deref(),
                                 library_root: &library_root,
                                 download_root: &download_root,
                                 unpack_policy,
                                 replace_existing,
                                 cancellation_token: Some(context.cancellation_token()),
                                 progress_sink: Some(&progress_sink),
-                                two_factor_prompt: Some(&two_factor_prompt),
+                                web_login: Some(&login),
                             },
                             &source,
                         )
@@ -1245,8 +1094,7 @@ async fn start_bulk_work_download(
     }
 
     let audit_metadata = metadata.clone();
-    let two_factor_prompts = state.two_factor_prompts.clone();
-    let two_factor_app = app.clone();
+    let login_app = app.clone();
     let job_id = state.jobs.spawn(
         "bulkWorkDownload",
         "Download Library results",
@@ -1264,8 +1112,7 @@ async fn start_bulk_work_download(
             let progress_sink = JobBulkWorkDownloadProgressSink {
                 context: context.clone(),
             };
-            let two_factor_prompt =
-                JobTwoFactorPrompt::new(two_factor_app, two_factor_prompts, context.clone());
+            let login = LoginWindow(login_app);
             let report = library
                 .download_products_with_source(
                     BulkWorkDownloadRequest {
@@ -1277,7 +1124,7 @@ async fn start_bulk_work_download(
                         skip_downloaded,
                         cancellation_token: Some(context.cancellation_token()),
                         progress_sink: Some(&progress_sink),
-                        two_factor_prompt: Some(&two_factor_prompt),
+                        web_login: Some(&login),
                     },
                     &source,
                 )
@@ -2135,8 +1982,7 @@ struct SaveSettingsRequest {
 struct AccountDto {
     id: String,
     label: String,
-    login_name: Option<String>,
-    has_credential: bool,
+    has_session: bool,
     enabled: bool,
     created_at: String,
     updated_at: String,
@@ -2145,12 +1991,11 @@ struct AccountDto {
 }
 
 impl AccountDto {
-    fn from_account(account: Account, has_credential: bool) -> Self {
+    fn from_account(account: Account, has_session: bool) -> Self {
         Self {
             id: account.id,
             label: account.label,
-            login_name: account.login_name,
-            has_credential,
+            has_session,
             enabled: account.enabled,
             created_at: account.created_at,
             updated_at: account.updated_at,
@@ -2165,21 +2010,6 @@ impl AccountDto {
 struct SaveAccountCommandRequest {
     id: Option<String>,
     label: String,
-    login_name: Option<String>,
-    password: Option<String>,
-}
-
-impl SaveAccountCommandRequest {
-    fn into_library_request(self) -> Result<SaveAccountRequest, String> {
-        Ok(SaveAccountRequest {
-            id: normalize_optional_id(self.id)?,
-            label: normalize_label(self.label)?,
-            login_name: normalize_optional_string(self.login_name)?,
-            password: normalize_secret(self.password)?,
-            remember_password: true,
-            enabled: true,
-        })
-    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -2787,7 +2617,6 @@ impl From<ProductOwner> for ProductOwnerDto {
 #[serde(rename_all = "camelCase")]
 struct StartAccountSyncRequest {
     account_id: String,
-    password: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -2795,7 +2624,6 @@ struct StartAccountSyncRequest {
 struct StartWorkDownloadRequest {
     work_id: String,
     account_id: Option<String>,
-    password: Option<String>,
     unpack_policy: Option<UnpackPolicyDto>,
     replace_existing: Option<bool>,
 }
@@ -3445,22 +3273,6 @@ fn normalize_optional_strings(values: Option<Vec<String>>) -> Result<Vec<String>
     Ok(normalized)
 }
 
-fn normalize_secret(value: Option<String>) -> Result<Option<String>, String> {
-    let Some(value) = value else {
-        return Ok(None);
-    };
-
-    if value.is_empty() {
-        return Ok(None);
-    }
-
-    if value.contains('\0') {
-        return Err("secret contains a NUL byte".to_owned());
-    }
-
-    Ok(Some(value))
-}
-
 fn account_sync_failure(error: dm_library::LibraryError) -> JobFailure {
     library_job_failure(error)
 }
@@ -3822,7 +3634,7 @@ fn setup_app(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
         jobs,
         audit,
         download_reservations,
-        two_factor_prompts: TwoFactorPrompts::default(),
+        login_window: tokio::sync::Mutex::new(()),
     });
 
     Ok(())
@@ -3846,44 +3658,48 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            get_settings,
-            list_name_languages,
-            save_settings,
-            list_accounts,
-            save_account,
-            set_account_enabled,
-            remove_account,
-            list_products,
-            list_product_filter_facets,
-            get_product_detail,
-            save_product_cover,
-            set_product_custom_tags,
-            start_account_sync,
-            start_work_download,
-            start_bulk_work_download,
-            preview_bulk_work_download,
-            submit_two_factor_code,
-            cancel_two_factor,
-            open_work_download,
-            delete_work_download,
-            mark_work_downloaded,
-            scan_local_work_downloads,
-            list_jobs,
-            get_job,
-            cancel_job,
-            get_job_logs,
-            clear_finished_jobs,
-            list_audit_events,
-            get_audit_log_dir,
-            open_audit_log_dir,
-            open_external_url,
-            diagnostics::diagnostic_summary,
-            diagnostics::diagnostic_runs,
-            diagnostics::diagnostic_operation,
-            diagnostics::export_diagnostics,
-            diagnostics::report_frontend_failure,
-        ])
+        .invoke_handler(move |invoke| {
+            if invoke.message.webview_ref().label() != "main" {
+                return false;
+            }
+            let commands: fn(tauri::ipc::Invoke<tauri::Wry>) -> bool = tauri::generate_handler![
+                get_settings,
+                list_name_languages,
+                save_settings,
+                list_accounts,
+                save_account,
+                set_account_enabled,
+                remove_account,
+                list_products,
+                list_product_filter_facets,
+                get_product_detail,
+                save_product_cover,
+                set_product_custom_tags,
+                start_account_sync,
+                start_work_download,
+                start_bulk_work_download,
+                preview_bulk_work_download,
+                open_work_download,
+                delete_work_download,
+                mark_work_downloaded,
+                scan_local_work_downloads,
+                list_jobs,
+                get_job,
+                cancel_job,
+                get_job_logs,
+                clear_finished_jobs,
+                list_audit_events,
+                get_audit_log_dir,
+                open_audit_log_dir,
+                open_external_url,
+                diagnostics::diagnostic_summary,
+                diagnostics::diagnostic_runs,
+                diagnostics::diagnostic_operation,
+                diagnostics::export_diagnostics,
+                diagnostics::report_frontend_failure,
+            ];
+            commands(invoke)
+        })
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app,event| {
@@ -3943,19 +3759,11 @@ mod tests {
     }
 
     #[test]
-    fn save_account_command_defaults_new_accounts_to_enabled() {
-        let request = SaveAccountCommandRequest {
-            id: None,
-            label: "New account".to_owned(),
-            login_name: Some("user@example.test".to_owned()),
-            password: Some("secret".to_owned()),
-        }
-        .into_library_request()
-        .expect("valid new account");
-
+    fn save_account_only_requires_a_label() {
+        let request: SaveAccountCommandRequest =
+            serde_json::from_value(json!({"label": "Personal"})).unwrap();
         assert!(request.id.is_none());
-        assert!(request.enabled);
-        assert!(request.remember_password);
+        assert_eq!(request.label, "Personal");
     }
 
     #[test]

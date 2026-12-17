@@ -7,8 +7,8 @@ async fn upgrades_legacy_names_and_preserves_related_records() -> Result<()> {
     let copy = dir.path().join("upgrade.sqlite");
     let legacy = Storage::open(&source).await?;
     MIGRATOR.run_to(20260905000000, &legacy.pool).await?;
-    legacy
-        .save_account(&account("account-a", "Account A"))
+    sqlx::query("INSERT INTO accounts(id, label) VALUES ('account-a','Account A')")
+        .execute(&legacy.pool)
         .await?;
     let variants = r#"{"en_US":"English title","ja_JP":"日本語の作品","ko_KR":"한국어 작품","pt_BR":"Título"}"#;
     for (id, title, json, maker, maker_json) in [
@@ -51,7 +51,7 @@ async fn upgrades_legacy_names_and_preserves_related_records() -> Result<()> {
     std::fs::copy(&source, &copy).expect("copy disposable pre-change database");
 
     let storage = Storage::open(&copy).await?;
-    storage.run_migrations().await?;
+    MIGRATOR.run_to(20261019000000, &storage.pool).await?;
     let columns: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info('works')")
         .fetch_all(&storage.pool)
         .await?;

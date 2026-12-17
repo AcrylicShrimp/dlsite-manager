@@ -41,8 +41,6 @@ const allowedCommands = new Set([
   "list_audit_events",
   "get_audit_log_dir",
   "open_audit_log_dir",
-  "submit_two_factor_code",
-  "cancel_two_factor",
   "open_external_url",
   "native.dialog",
   "native.updater",

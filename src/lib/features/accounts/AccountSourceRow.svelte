@@ -2,10 +2,8 @@
   import Button from "$lib/components/workspace/Button.svelte";
   import type { Account, JobSnapshot } from "$lib/model/types";
   import {
-    accountCredentialLabel,
-    accountEnabledLabel,
+    accountSessionLabel,
     accountLastSyncLabel,
-    accountLoginLabel,
   } from "$lib/utils/accounts";
 
   type AccountStatusTone =
@@ -46,15 +44,13 @@
   <div
     class="dm:flex dm:min-w-0 dm:flex-1 dm:flex-col dm:gap-1 dm:wrap-anywhere"
   >
-    <strong>{account.label}</strong><span class="dm:text-xs dm:text-draft-dim"
-      >{accountLoginLabel(account)}</span
-    >
+    <strong>{account.label}</strong>
     <span
       class={`dm:text-xs ${statusTone === "failed" ? "dm:text-draft-error" : "dm:text-draft-dim"}`}
       >{statusLabel} · {account.enabled ? "Enabled" : "Disabled"}</span
     >
     <span class="dm:text-xs dm:text-draft-dim"
-      >Credential: {accountCredentialLabel(account)} · {accountLastSyncLabel(
+      >{accountSessionLabel(account)} · {accountLastSyncLabel(
         account,
       )}</span
     >

@@ -168,8 +168,7 @@ pub struct AppSettingsPatch {
 pub struct Account {
     pub id: String,
     pub label: String,
-    pub login_name: Option<String>,
-    pub credential_ref: Option<String>,
+    pub customer_id: String,
     pub enabled: bool,
     pub created_at: String,
     pub updated_at: String,
@@ -181,8 +180,7 @@ pub struct Account {
 pub struct AccountUpsert {
     pub id: String,
     pub label: String,
-    pub login_name: Option<String>,
-    pub credential_ref: Option<String>,
+    pub customer_id: String,
     pub enabled: bool,
 }
 
@@ -579,7 +577,7 @@ impl Storage {
 
     pub async fn accounts(&self) -> Result<Vec<Account>> {
         let rows = sqlx::query(
-            "SELECT id, label, login_name, credential_ref, enabled, created_at,
+            "SELECT id, label, customer_id, enabled, created_at,
                     updated_at, last_login_at, last_sync_at
              FROM accounts
              ORDER BY label COLLATE NOCASE ASC, id ASC",
@@ -669,7 +667,7 @@ impl Storage {
         account_id: Option<&str>,
     ) -> Result<Account> {
         let mut builder = QueryBuilder::<Sqlite>::new(
-            "SELECT a.id, a.label, a.login_name, a.credential_ref, a.enabled,
+            "SELECT a.id, a.label, a.customer_id, a.enabled,
                     a.created_at, a.updated_at, a.last_login_at, a.last_sync_at
              FROM account_works aw
              JOIN accounts a ON a.id = aw.account_id
@@ -1332,24 +1330,21 @@ impl WriteTransaction<'_> {
 
         sqlx::query(
             "INSERT INTO accounts (
-                id, label, login_name, credential_ref, enabled, created_at, updated_at
+                id, label, customer_id, enabled, created_at, updated_at
              )
              VALUES (
-                ?1, ?2, ?3, ?4, ?5,
+                ?1, ?2, ?3, ?4,
                 strftime('%Y-%m-%dT%H:%M:%fZ', 'now'),
                 strftime('%Y-%m-%dT%H:%M:%fZ', 'now')
              )
              ON CONFLICT(id) DO UPDATE SET
                 label = excluded.label,
-                login_name = excluded.login_name,
-                credential_ref = excluded.credential_ref,
                 enabled = excluded.enabled,
                 updated_at = excluded.updated_at",
         )
         .bind(&account.id)
         .bind(&account.label)
-        .bind(&account.login_name)
-        .bind(&account.credential_ref)
+        .bind(&account.customer_id)
         .bind(bool_to_i64(account.enabled))
         .execute(&mut **transaction)
         .await?;
@@ -1876,8 +1871,7 @@ fn account_from_row(row: sqlx::sqlite::SqliteRow) -> Result<Account> {
     Ok(Account {
         id: row.try_get("id")?,
         label: row.try_get("label")?,
-        login_name: row.try_get("login_name")?,
-        credential_ref: row.try_get("credential_ref")?,
+        customer_id: row.try_get("customer_id")?,
         enabled: i64_to_bool(row.try_get("enabled")?, "accounts.enabled")?,
         created_at: row.try_get("created_at")?,
         updated_at: row.try_get("updated_at")?,
@@ -2709,8 +2703,7 @@ mod tests {
         AccountUpsert {
             id: id.to_owned(),
             label: label.to_owned(),
-            login_name: Some(format!("{id}@example.test")),
-            credential_ref: Some(format!("account:{id}:password")),
+            customer_id: format!("customer-{id}"),
             enabled: true,
         }
     }
@@ -2802,13 +2795,13 @@ mod tests {
             .fetch_one(&storage.pool)
             .await?;
 
-        assert_eq!(migration_count, 7);
+        assert_eq!(migration_count, 8);
 
         Ok(())
     }
 
     #[tokio::test]
-    async fn upgrades_v3_2_2_database_without_changing_existing_library() -> Result<()> {
+    async fn upgrade_resets_only_accounts_and_preserves_local_library() -> Result<()> {
         let temp_dir = tempfile::tempdir().expect("temp dir");
         let path = temp_dir.path().join("upgrade.sqlite");
         let storage = Storage::open(&path).await?;
@@ -2841,7 +2834,7 @@ mod tests {
                 ..Default::default()
             })
             .await?;
-        storage.save_account(&account("upgrade", "Upgrade")).await?;
+        sqlx::query("INSERT INTO accounts(id,label,login_name,credential_ref) VALUES ('upgrade','Upgrade','old','old-ref')").execute(&storage.pool).await?;
         // Seed the old schema directly: current writes intentionally no longer
         // populate the scalar name columns required by the legacy schema.
         sqlx::raw_sql(
@@ -2871,11 +2864,13 @@ mod tests {
         storage
             .set_work_custom_tags("RJ000001", &["保存済み".to_owned(), "Favorite".to_owned()])
             .await?;
-        let accounts = storage.accounts().await?;
-        let detail = storage
+        let mut detail = storage
             .product_detail("RJ000001", &LanguagePriority::default())
             .await?;
-        let sync_runs = storage.sync_runs_for_account("upgrade").await?;
+        assert_eq!(detail.owners.len(), 1);
+        detail.owners = vec![local_product_owner()];
+        detail.earliest_purchased_at = None;
+        detail.latest_purchased_at = None;
         storage.pool.close().await;
 
         // Reopen as the new app would, migrate twice, and reopen again to check persistence.
@@ -2885,14 +2880,17 @@ mod tests {
         storage.pool.close().await;
         let storage = Storage::open(&path).await?;
         assert_eq!(storage.app_settings().await?, settings);
-        assert_eq!(storage.accounts().await?, accounts);
+        assert!(storage.accounts().await?.is_empty());
         assert_eq!(
             storage
                 .product_detail("RJ000001", &LanguagePriority::default())
                 .await?,
             detail
         );
-        assert_eq!(storage.sync_runs_for_account("upgrade").await?, sync_runs);
+        assert!(storage.sync_runs_for_account("upgrade").await?.is_empty());
+        storage.save_account(&account("new", "New")).await?;
+        storage.run_migrations().await?;
+        assert_eq!(storage.accounts().await?.len(), 1);
         let upgraded_history: Vec<(i64, Vec<u8>)> = sqlx::query_as(
             "SELECT version, checksum FROM _sqlx_migrations WHERE version <= 20260512000000 ORDER BY version",
         )
@@ -3063,8 +3061,7 @@ mod tests {
             .save_account(&AccountUpsert {
                 id: "account-a".to_owned(),
                 label: "Renamed".to_owned(),
-                login_name: Some("renamed@example.test".to_owned()),
-                credential_ref: None,
+                customer_id: "customer-account-a".to_owned(),
                 enabled: true,
             })
             .await?;
@@ -3075,11 +3072,7 @@ mod tests {
         assert_eq!(accounts.len(), 1);
         assert_eq!(accounts[0].id, "account-a");
         assert_eq!(accounts[0].label, "Renamed");
-        assert_eq!(
-            accounts[0].login_name,
-            Some("renamed@example.test".to_owned())
-        );
-        assert_eq!(accounts[0].credential_ref, None);
+        assert_eq!(accounts[0].customer_id, "customer-account-a");
         assert!(!accounts[0].enabled);
         assert_eq!(
             accounts[0].last_login_at,

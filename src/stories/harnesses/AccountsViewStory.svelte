@@ -17,8 +17,6 @@
   let storyAccounts = $state<Account[]>([primaryAccount, syncingAccount, disabledAccount]);
   let editingAccountId = $state<string | null>(primaryAccount.id);
   let label = $state(primaryAccount.label);
-  let loginName = $state(primaryAccount.loginName ?? "");
-  let password = $state("");
   let lastAction = $state("No action yet");
 
   const visibleAccounts = $derived(viewState === "populated" ? storyAccounts : []);
@@ -26,8 +24,6 @@
   $effect(() => {
     editingAccountId = viewState === "populated" ? primaryAccount.id : null;
     label = viewState === "populated" ? primaryAccount.label : "";
-    loginName = viewState === "populated" ? primaryAccount.loginName ?? "" : "";
-    password = "";
   });
 
   function action(value: string) {
@@ -37,16 +33,12 @@
   function edit(account: Account) {
     editingAccountId = account.id;
     label = account.label;
-    loginName = account.loginName ?? "";
-    password = "";
     action(`Edit ${account.id}`);
   }
 
   function reset() {
     editingAccountId = null;
     label = "";
-    loginName = "";
-    password = "";
     action("New account");
   }
 
@@ -78,8 +70,6 @@
     loading={viewState === "loading"}
     {editingAccountId}
     bind:label
-    bind:loginName
-    bind:password
     syncingCount={visibleAccounts.filter((account) => activeJob(account.id)).length}
     syncAllDisabled={viewState !== "populated"}
     getActiveSyncJob={activeJob}

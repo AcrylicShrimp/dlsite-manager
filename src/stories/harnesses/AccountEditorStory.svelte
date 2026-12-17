@@ -8,14 +8,10 @@
   } = $props();
 
   let label = $state("");
-  let loginName = $state("");
-  let password = $state("");
   let lastAction = $state("No action yet");
 
   $effect(() => {
     label = editorState === "new" ? "" : "Primary DLsite account";
-    loginName = editorState === "new" ? "" : "primary@example.test";
-    password = "";
   });
 </script>
 
@@ -24,9 +20,6 @@
     editing={editorState !== "new"}
     saving={editorState === "saving"}
     bind:label
-    bind:loginName
-    bind:password
-    onReset={() => (lastAction = "New account")}
     onSave={(event) => { event.preventDefault(); lastAction = `Submit ${label}`; }}
   />
   <p aria-live="polite">{lastAction}</p>

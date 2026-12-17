@@ -8,17 +8,11 @@
     editing = false,
     saving = false,
     label = $bindable(""),
-    loginName = $bindable(""),
-    password = $bindable(""),
-    onReset,
     onSave,
   }: {
     editing?: boolean;
     saving?: boolean;
     label?: string;
-    loginName?: string;
-    password?: string;
-    onReset: () => void;
     onSave: (event: SubmitEvent) => void;
   } = $props();
 </script>
@@ -32,28 +26,16 @@
       bind:value={label}
     /></Field
   >
-  <Field id="account-login" label="Email or username"
-    ><TextInput
-      id="account-login"
-      autocomplete="username"
-      spellcheck={false}
-      disabled={saving}
-      bind:value={loginName}
-    /></Field
-  >
-  <Field id="account-password" label="Password"
-    ><TextInput
-      id="account-password"
-      type="password"
-      autocomplete="current-password"
-      placeholder={editing ? "Leave blank to keep saved password" : ""}
-      disabled={saving}
-      bind:value={password}
-    /></Field
-  >
+  {#if !editing}
+    <p class="dm:m-0 dm:text-sm dm:text-draft-dim" role="status">
+      {saving
+        ? "Complete sign-in in the DLsite window. Close that window to cancel."
+        : "Choose a name for this account. Sign in on DLsite to save a session on this device."}
+    </p>
+  {/if}
   <FormActions>
-    <Button variant="primary" type="submit" disabled={saving}
-      >{saving ? "Saving…" : "Save account"}</Button
+    <Button variant="primary" type="submit" disabled={saving || !label.trim()}
+      >{editing ? (saving ? "Saving…" : "Save account") : (saving ? "Waiting for sign-in…" : "Sign in with DLsite")}</Button
     >
   </FormActions>
 </form>

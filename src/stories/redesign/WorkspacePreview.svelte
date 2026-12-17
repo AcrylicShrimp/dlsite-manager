@@ -2,7 +2,6 @@
   import { onMount } from "svelte";
   import type { View } from "$lib/model/types";
   import { views, scenarios, type Scenario } from "../fixtures/redesign";
-  import TwoFactorPreview from "./TwoFactorPreview.svelte";
   import CurrentWorkspace from "./CurrentWorkspace.svelte";
   import DraftWorkspace from "./DraftWorkspace.svelte";
   let {
@@ -52,9 +51,3 @@
     {scenario}
     onNavigate={navigate}
   />{:else}<DraftWorkspace {view} {scenario} onNavigate={navigate} />{/if}
-
-{#key scenario}
-  {#if scenario === "mfa" || scenario === "mfa-rejected" || scenario === "mfa-submitting"}
-    <TwoFactorPreview {variant} previewState={scenario} />
-  {/if}
-{/key}

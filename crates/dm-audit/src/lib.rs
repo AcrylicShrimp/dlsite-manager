@@ -468,8 +468,7 @@ fn operation_name(value: &str) -> &str {
 
 fn legacy_operation(value: &str) -> &str {
     match value {
-        "account.login.twoFactor"
-        | "account.remove"
+        "account.remove"
         | "account.save"
         | "account.setEnabled"
         | "account.sync"
@@ -477,7 +476,6 @@ fn legacy_operation(value: &str) -> &str {
         | "app.startup"
         | "audit.openLogDir"
         | "cancel_job"
-        | "cancel_two_factor"
         | "clear_finished_jobs"
         | "delete_work_download"
         | "get_audit_log_dir"
@@ -507,7 +505,6 @@ fn legacy_operation(value: &str) -> &str {
         | "start_account_sync"
         | "start_bulk_work_download"
         | "start_work_download"
-        | "submit_two_factor_code"
         | "work.bulkDownload"
         | "work.bulkDownload.preview"
         | "work.bulkDownloadPreview"

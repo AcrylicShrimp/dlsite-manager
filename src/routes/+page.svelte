@@ -7,13 +7,11 @@
   import BulkDownloadDialogView from "$lib/components/BulkDownloadDialog.svelte";
   import ConfirmationDialogView from "$lib/components/ConfirmationDialog.svelte";
   import ToastStack from "$lib/components/ToastStack.svelte";
-  import TwoFactorDialog from "$lib/components/TwoFactorDialog.svelte";
   import { JobController } from "$lib/controllers/job-controller.svelte";
   import {
     LibraryQueryController,
     RequestGeneration,
   } from "$lib/controllers/library-query-controller";
-  import { TwoFactorController } from "$lib/controllers/two-factor-controller.svelte";
   import AccountsView from "$lib/features/accounts/AccountsView.svelte";
   import ActivityView from "$lib/features/activity/ActivityView.svelte";
   import ActivityOperationDialog from "$lib/features/activity/ActivityOperationDialog.svelte";
@@ -108,8 +106,6 @@
   let accountSaving = $state(false);
   let editingAccountId = $state<string | null>(null);
   let accountLabel = $state("");
-  let accountLoginName = $state("");
-  let accountPassword = $state("");
 
   let products = $state<Product[]>([]);
   let totalProducts = $state(0);
@@ -144,9 +140,6 @@
   let customTagInput = $state("");
   let bulkDownloadDialog = $state<BulkDownloadDialog | null>(null);
   let confirmationDialog = $state<ConfirmationDialog | null>(null);
-  const twoFactor = new TwoFactorController((error) =>
-    notifyError(errorMessage(error)),
-  );
   const detailGeneration = new RequestGeneration();
   const settingsGeneration = new RequestGeneration();
   const auditGeneration = new RequestGeneration();
@@ -187,19 +180,8 @@
     };
 
     register(jobController.listen(handleJobEvent));
-    register(
-      native.listenToTwoFactorRequests((request) => twoFactor.enqueue(request)),
-    );
-    register(
-      native.listenToTwoFactorClosures((closed) => {
-        // The job stopped waiting (timeout, cancellation, or another window answered).
-        twoFactor.close(closed.requestId);
-      }),
-    );
-
     return () => {
       disposed = true;
-      twoFactor.dispose();
       invalidateLibrary();
 
       for (const unlisten of unlisteners) {
@@ -478,12 +460,9 @@
       const account = await commands.saveAccount({
         id: editingAccountId,
         label: accountLabel,
-        loginName: valueOrNull(accountLoginName),
-        password: valueOrNull(accountPassword),
       });
       notifySuccess(editingAccountId ? "Account updated" : "Account added");
       editAccount(account);
-      accountPassword = "";
       await loadAccounts();
       return true;
     } catch (err) {
@@ -508,7 +487,7 @@
     const confirmed = await showConfirmationDialog({
       eyebrow: "Account source",
       title: "Remove account?",
-      message: `Remove ${account.label}. Its saved credential and ownership source will be deleted. Cached product metadata and downloaded local folders are kept.`,
+      message: `Remove ${account.label}. Its saved session and ownership source will be deleted. Cached product metadata and downloaded local folders are kept.`,
       confirmLabel: "Remove Account",
       cancelLabel: "Cancel",
       tone: "danger",
@@ -540,15 +519,11 @@
   function editAccount(account: Account) {
     editingAccountId = account.id;
     accountLabel = account.label;
-    accountLoginName = account.loginName ?? "";
-    accountPassword = "";
   }
 
   function resetAccountForm() {
     editingAccountId = null;
     accountLabel = "";
-    accountLoginName = "";
-    accountPassword = "";
   }
 
   async function loadProducts(options: ProductLoadOptions = {}) {
@@ -1037,13 +1012,9 @@
 
   async function syncAccount(account: Account): Promise<boolean> {
     try {
-      const response = await commands.startAccountSync(
-        account.id,
-        editingAccountId === account.id ? valueOrNull(accountPassword) : null,
-      );
+      const response = await commands.startAccountSync(account.id);
       notifyInfo("Sync queued");
       jobController.setMessage(response.jobId, "Sync queued");
-      accountPassword = "";
       await loadJobs();
       return true;
     } catch (err) {
@@ -1087,7 +1058,6 @@
       const response = await commands.startWorkDownload({
         workId: product.workId,
         accountId: downloadAccountId(),
-        password: null,
         unpackPolicy: options.unpackPolicy ?? "unpackWhenRecognized",
         replaceExisting: options.replaceExisting ?? false,
       });
@@ -1553,7 +1523,7 @@
   }
 
   function viewErrorActivity(target: DiagnosticTarget) {
-    // Preserve an open editor, confirmation, or MFA prompt beneath the details.
+    // Preserve an open editor or confirmation beneath the details.
     if (!hasOpenModal()) {
       activityTab = "logs";
       navigate("activity");
@@ -1688,8 +1658,6 @@
       jobsLoading={jobController.loading}
       {editingAccountId}
       bind:label={accountLabel}
-      bind:loginName={accountLoginName}
-      bind:password={accountPassword}
       syncingCount={syncingAccountCount()}
       syncAllDisabled={!hasSyncableEnabledAccount()}
       getActiveSyncJob={activeAccountSyncJob}
@@ -1752,12 +1720,6 @@
     onClose={closeConfirmationDialog}
   />
 
-  <TwoFactorDialog
-    request={twoFactor.active}
-    submitting={twoFactor.submitting}
-    onSubmit={(code) => void twoFactor.submit(code)}
-    onCancel={() => void twoFactor.cancel()}
-  />
   <BulkDownloadDialogView
     dialog={bulkDownloadDialog}
     onClose={closeBulkDownloadDialog}

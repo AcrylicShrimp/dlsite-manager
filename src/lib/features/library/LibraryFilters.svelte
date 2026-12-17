@@ -94,7 +94,7 @@
         <button
           class:active={selectedAccountIds.includes(account.id)}
           type="button"
-          title={account.loginName ?? account.label}
+          title={account.label}
           onclick={() => onToggleAccount?.(account.id)}
         >
           <span class="filter-chip-label">{account.label}</span>

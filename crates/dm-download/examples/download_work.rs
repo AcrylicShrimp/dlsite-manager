@@ -1,4 +1,6 @@
-use dm_api::{Credentials, DlsiteClient, DlsiteClientConfig, WorkId};
+#[path = "../../test_support/session.rs"]
+mod session;
+use dm_api::{DlsiteClient, DlsiteClientConfig, WorkId};
 use dm_download::{
     download_work_files, probe_download_file_metadata, CancellationToken, DownloadJobRequest,
     DownloadPhase, UnpackPolicy,
@@ -12,8 +14,6 @@ use std::{
 type ExampleResult<T> = Result<T, Box<dyn Error>>;
 
 struct RealDownloadEnv {
-    username: String,
-    password: String,
     work_ids: Vec<WorkId>,
     target_root: PathBuf,
     max_total_bytes: Option<u64>,
@@ -24,14 +24,6 @@ impl RealDownloadEnv {
     fn load() -> ExampleResult<Self> {
         load_dotenv();
 
-        let username = required_env(
-            "DMSITE_DOWNLOAD_USERNAME",
-            &["DMSITE_DOWNLOAD_TEST_USERNAME", "DMSITE_API_TEST_USERNAME"],
-        )?;
-        let password = required_env(
-            "DMSITE_DOWNLOAD_PASSWORD",
-            &["DMSITE_DOWNLOAD_TEST_PASSWORD", "DMSITE_API_TEST_PASSWORD"],
-        )?;
         let work_ids = load_work_ids()?;
         let target_root = env_value("DMSITE_DOWNLOAD_TARGET_ROOT")
             .map(PathBuf::from)
@@ -51,8 +43,6 @@ impl RealDownloadEnv {
         };
 
         Ok(Self {
-            username,
-            password,
             work_ids,
             target_root,
             max_total_bytes,
@@ -67,14 +57,7 @@ async fn main() -> ExampleResult<()> {
     let target_root = absolutize_target_root(&env.target_root)?;
     let client = DlsiteClient::new(DlsiteClientConfig::default())?;
 
-    println!("logging in");
-    client
-        .login(&Credentials::new(
-            env.username.clone(),
-            env.password.clone(),
-        ))
-        .await?;
-
+    session::restore(&client)?;
     for work_id in &env.work_ids {
         download_one_work(&client, work_id, &target_root, &env).await?;
     }

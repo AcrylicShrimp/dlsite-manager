@@ -1040,6 +1040,7 @@ dependencies = [
  "bytes",
  "chrono",
  "cookie_store",
+ "dm-credentials",
  "dotenvy",
  "futures-core",
  "reqwest",
@@ -1096,6 +1097,7 @@ version = "3.3.0"
 dependencies = [
  "dm-api",
  "dm-archive",
+ "dm-credentials",
  "dotenvy",
  "thiserror 2.0.20",
  "tokio",
