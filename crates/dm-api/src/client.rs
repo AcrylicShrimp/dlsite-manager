@@ -20,8 +20,8 @@ use std::{collections::BTreeMap, io::BufWriter, sync::Arc};
 use tokio::sync::Mutex;
 use url::Url;
 
-const CONTENT_COUNT_URL: &str = "https://play.dlsite.com/api/v3/content/count";
-const CONTENT_SALES_URL: &str = "https://play.dlsite.com/api/v3/content/sales";
+const CONTENT_COUNT_URL: &str = "https://play.dlsite.com/api/v4/content/count";
+const CONTENT_SALES_URL: &str = "https://play.dlsite.com/api/v4/content/sales";
 const CONTENT_WORKS_URL: &str = "https://play.dlsite.com/api/v3/content/works";
 const DOWNLOAD_URL: &str = "https://play.dlsite.com/api/v3/download";
 const PUBLIC_PRODUCT_URL: &str = "https://www.dlsite.com/home/api/=/product.json";
@@ -56,8 +56,8 @@ impl DiagnosticRequest for reqwest::RequestBuilder {
 fn endpoint_role(url: &Url) -> &'static str {
     match (url.host_str(), url.path()) {
         (Some("play.dlsite.com"), "/api/authorize") => "login",
-        (Some("play.dlsite.com"), "/api/v3/content/count") => "loadingCount",
-        (Some("play.dlsite.com"), "/api/v3/content/sales") => "purchases",
+        (Some("play.dlsite.com"), "/api/v4/content/count") => "loadingCount",
+        (Some("play.dlsite.com"), "/api/v4/content/sales") => "purchases",
         (Some("play.dlsite.com"), "/api/v3/content/works") => "works",
         (Some("play.dlsite.com"), "/api/v3/download") => "download",
         (Some("www.dlsite.com"), "/home/api/=/product.json") => "metadata",
@@ -148,52 +148,35 @@ impl DlsiteClient {
     }
 
     pub async fn validate_session(&self) -> Result<SessionStatus> {
-        let res = self.http.get(CONTENT_COUNT_URL).diagnostic_send().await?;
-
-        match res.status() {
-            StatusCode::OK => {
-                let endpoint = res.url().clone();
-                let body = res.text().await?;
-                let count = parse_json_body::<ContentCount>(endpoint, &body)?;
-                self.cache_limits_from_count(&count).await;
-                Ok(SessionStatus::Authorized)
-            }
-            StatusCode::UNAUTHORIZED => Ok(SessionStatus::Unauthorized),
-            status => {
-                let endpoint = res.url().clone();
-                let body_snippet = response_text_snippet(res).await;
-                Err(DmApiError::UnexpectedStatus {
-                    endpoint,
-                    status,
-                    body_snippet,
-                })
-            }
+        match self.content_count(ContentQuery::default()).await {
+            Ok(_) => Ok(SessionStatus::Authorized),
+            Err(DmApiError::NotAuthorized) => Ok(SessionStatus::Unauthorized),
+            Err(error) => Err(error),
         }
     }
 
+    fn content_request(&self, url: &str, query: ContentQuery) -> reqwest::RequestBuilder {
+        self.http
+            .get(url)
+            .query(&[("last", query.last.unwrap_or(0))])
+    }
+
     pub async fn content_count(&self, query: ContentQuery) -> Result<ContentCount> {
-        let endpoint = Url::parse(CONTENT_COUNT_URL)?;
-        let mut request = self.http.get(endpoint.clone());
-
-        if let Some(last) = query.last {
-            request = request.query(&[("last", last)]);
-        }
-
-        let count = parse_json_response(request.diagnostic_send().await?).await?;
+        let response = self
+            .content_request(CONTENT_COUNT_URL, query)
+            .diagnostic_send()
+            .await?;
+        let count = parse_json_response(response).await?;
         self.cache_limits_from_count(&count).await;
-
         Ok(count)
     }
 
     pub async fn sales(&self, query: ContentQuery) -> Result<Vec<Purchase>> {
-        let endpoint = Url::parse(CONTENT_SALES_URL)?;
-        let mut request = self.http.get(endpoint.clone());
-
-        if let Some(last) = query.last {
-            request = request.query(&[("last", last)]);
-        }
-
-        parse_json_response(request.diagnostic_send().await?).await
+        let response = self
+            .content_request(CONTENT_SALES_URL, query)
+            .diagnostic_send()
+            .await?;
+        parse_json_response(response).await
     }
 
     pub async fn works(&self, ids: &[WorkId]) -> Result<Vec<Work>> {
@@ -962,6 +945,26 @@ async fn response_text_snippet(res: Response) -> Option<String> {
 mod tests {
     use super::*;
     use reqwest::header::HeaderValue;
+
+    #[test]
+    fn v4_count_and_sales_use_explicit_unix_seconds() {
+        let client = DlsiteClient::new(Default::default()).unwrap();
+        for (url, path, role) in [
+            (CONTENT_COUNT_URL, "/api/v4/content/count", "loadingCount"),
+            (CONTENT_SALES_URL, "/api/v4/content/sales", "purchases"),
+        ] {
+            for (last, expected) in [(None, "last=0"), (Some(123), "last=123")] {
+                let request = client
+                    .content_request(url, ContentQuery { last })
+                    .build()
+                    .unwrap();
+                assert_eq!(request.method(), reqwest::Method::GET);
+                assert_eq!(request.url().path(), path);
+                assert_eq!(request.url().query(), Some(expected));
+                assert_eq!(endpoint_role(request.url()), role);
+            }
+        }
+    }
 
     #[test]
     fn detects_batch_limit_from_headers() {

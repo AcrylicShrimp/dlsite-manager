@@ -158,7 +158,7 @@ mod tests {
         .unwrap();
         let jar = cookie_store::serde::json::load(session.cookies_json.as_bytes()).unwrap();
         let count = |url: &str| jar.matches(&url.parse().unwrap()).len();
-        assert_eq!(count("https://play.dlsite.com/api/v3/content/count"), 2);
+        assert_eq!(count("https://play.dlsite.com/api/v4/content/count"), 2);
         assert_eq!(count("https://play.dlsite.com/"), 1);
         assert_eq!(count("https://sub.play.dlsite.com/api"), 1);
         assert_eq!(count("http://play.dlsite.com/api"), 0);

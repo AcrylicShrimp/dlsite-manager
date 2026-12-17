@@ -1454,3 +1454,12 @@
   --example probe_play_v4 -- -D warnings, cargo fmt --all --check and
   git diff --check. Production-account pagination and split/serial downloads
   were not exercised.
+
+## 2026-12-17 — Play v4 cutover
+
+- Routed session validation and sync through one v4 count request builder.
+  Count and sales send last=0 for full snapshots or explicit Unix seconds.
+  Removed the research comparison example when its v3 baseline ceased to
+  exist. The inventory records how to reproduce it at the research revision.
+  cargo test --locked -p dm-api --lib (20 tests), cargo fmt --all and
+  git diff --check passed.

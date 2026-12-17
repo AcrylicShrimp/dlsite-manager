@@ -42,6 +42,7 @@ impl From<String> for WorkId {
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ContentQuery {
+    /// Unix seconds. The default requests a full snapshot (last=0).
     pub last: Option<u64>,
 }
 
@@ -573,14 +574,14 @@ mod tests {
     #[test]
     fn decodes_content_count_limits() {
         let count: ContentCount = serde_json::from_str(
-            r#"{"user":1223,"production":0,"page_limit":50,"concurrency":500}"#,
+            r#"{"user":1223,"production":0,"page_limit":1000,"concurrency":6}"#,
         )
         .unwrap();
 
         assert_eq!(count.user, 1223);
         assert_eq!(count.production, 0);
-        assert_eq!(count.page_limit, Some(50));
-        assert_eq!(count.concurrency, Some(500));
+        assert_eq!(count.page_limit, Some(1000));
+        assert_eq!(count.concurrency, Some(6));
     }
 
     #[test]
