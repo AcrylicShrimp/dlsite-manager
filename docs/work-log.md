@@ -1423,3 +1423,16 @@
   page. An unauthenticated check returned 401 and exit 1 after accounting
   for the native event loop returning zero. See the design note for the
   outstanding signed-in and cross-platform desktop checks.
+
+## 2026-12-17 — Issue #53 automatic login detection
+
+- The maintainer verified manual Windows login, purchases, fresh-process
+  restore and a one-byte download without a challenge after fixing example
+  resource linking locally. Link the generated MSVC resource.lib for examples.
+- Replaced Enter with a single worker triggered by completed www/play loads.
+  Retry delayed cookies once on 401, hide the window after Play confirmation,
+  and reuse the authorized client for remaining checks.
+- Passed cargo fmt --all -- --check, locked example tests (5), clippy with
+  --no-deps -- -D warnings, build, git diff --check and a macOS startup smoke
+  with closed stdin. Windows linking, real automatic login and actual
+  challenge completion still need desktop validation.
