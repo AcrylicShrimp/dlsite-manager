@@ -5424,6 +5424,47 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn v4_metadata_preserves_cached_fields_and_separate_purchase_dates() -> Result<()> {
+        let library = migrated_library().await?;
+        add_test_account(&library).await?;
+        let mut source = sync_source();
+        let response: dm_api::WorksResponse =
+            serde_json::from_str(include_str!("../../dm-api/tests/fixtures/works-v4.json"))?;
+        source.works = response.works;
+        source.works.reverse(); // Join by work number even when Play changes the order.
+        source.content_count.page_limit = Some(1000);
+        source.content_count.concurrency = Some(6);
+        let report = library
+            .sync_account_with_source(AccountSyncRequest::new("account-a"), &source)
+            .await?;
+        assert_eq!(
+            (report.page_limit, report.concurrency),
+            (Some(1000), Some(6))
+        );
+        let detail = library.product_detail("RJ000001").await?;
+        assert_eq!(detail.maker_id.as_deref(), Some("RG00001"));
+        assert_eq!(detail.content_size_bytes, Some(12345));
+        assert_eq!(
+            detail.published_at.as_deref(),
+            Some("2024-01-02T03:04:05.000Z")
+        );
+        assert_eq!(
+            detail.earliest_purchased_at.as_deref(),
+            Some("2026-01-01T00:00:00.000Z")
+        );
+        assert_eq!(detail.tags[0].class, "genre");
+        assert_eq!(detail.credit_groups[0].names, ["Voice One"]);
+        let second = library.product_detail("RJ000002").await?;
+        assert_eq!(
+            second.thumbnail_url.as_deref(),
+            Some("https://example.org/2.jpg")
+        );
+        assert!(second.published_at.is_none());
+        assert!(second.earliest_purchased_at.is_some());
+        Ok(())
+    }
+
+    #[tokio::test]
     async fn missing_work_details_are_cached_but_hidden_from_product_list() -> Result<()> {
         let library = migrated_library().await?;
         add_test_account(&library).await?;

@@ -3,11 +3,11 @@
 - [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — the maintainer
   confirmed Windows sign-in and a real download in the integrated app.
   Still verify session expiry, wrong-account rejection, a real Cloudflare
-  challenge and signed-in macOS/Linux flows. Announce the reset before release.
-- [Play v4 research](designs/2026-12-17.01-play-api-inventory.md) is complete.
-  Next, migrate count (including session validation), sales and works to v4.
-  Keep ZIP downloads on v3. Cover translated makers, nullable dates, missing
-  details, tags and cached size in regression tests before changing production.
+  challenge and signed-in Linux flow. Announce the reset before release.
+- [Play v4 sync](designs/2026-12-17.01-play-api-inventory.md) is implemented.
+  macOS WebView validation and full sync passed with an isolated test DB.
+  Retest the integrated UI on Windows and Linux before release. Archive
+  downloads continue to use v3, including split and serial cases.
 
 - Deferred ZIP investigation — a downloaded archive failed strict filename
   decoding. Use the local test-bin/ sample later to check the Unicode metadata

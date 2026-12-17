@@ -1473,3 +1473,10 @@
   in-memory SQLite, with ownership, size and image present in product detail.
   Removed local smoke helpers and the temporary session. cargo test --locked
   -p dm-api --lib, cargo fmt --all --check and git diff --check passed.
+- Added a dm-library integration test from synthetic v4 JSON through sync
+  to SQLite product details. Reversed response order verifies the work ID
+  join. Checked ownership dates, nullable publication, original maker, tags,
+  credits, image and size. cargo test --locked --workspace passed (214 tests
+  with opt-in live tests disabled), as did cargo clippy --locked --workspace
+  --all-targets -- -D warnings, cargo fmt --all --check and git diff --check.
+  No Windows/Linux UI or fresh archive download run in this API slice.
