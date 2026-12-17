@@ -1,9 +1,8 @@
 # Next steps
 
-- [4.0.0](releases/4.0.0.md) publication is on hold by maintainer request.
-  Tag f076fc4 predates the ZIP fix. Main/release CI passed.
-  Confirm release scope before publishing or replacing the tag. Keep #53 open
-  with in-review and ask reporters to retest when a release is available.
+- Publish [4.0.1](releases/4.0.1.md) with the ZIP fix after verifying
+  CI, all three builds, checksums and updater signatures. Leave 4.0.0
+  unpublished and #53 open in-review pending reporter confirmation.
 
 - [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — the maintainer
   confirmed Windows sign-in and a real download in the integrated app.
@@ -15,7 +14,7 @@
   downloads continue to use v3, including split and serial cases.
 
 - [ZIP filename detection](designs/2026-11-15.00-zip-filename-encoding.md)
-  now drives extraction. Rebuild before shipping this fix. Keep collecting
+  now drives extraction. Keep collecting
   independently labeled ambiguous examples for any future language predictor.
 
 - Issue #50 shipped in stable 3.6.0: ZIP filenames honor explicit Unicode information;

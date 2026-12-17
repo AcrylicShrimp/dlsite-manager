@@ -1007,7 +1007,7 @@ dependencies = [
 
 [[package]]
 name = "dlsite-manager"
-version = "4.0.0"
+version = "4.0.1"
 dependencies = [
  "async-trait",
  "dm-api",

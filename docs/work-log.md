@@ -1517,3 +1517,12 @@
   --workspace (216 tests), cargo clippy --locked --workspace --all-targets
   -- -D warnings, cargo fmt --all --check and git diff --check. Release
   publication remains paused. The existing v4.0.0 tag predates this change.
+
+## 2026-12-17 — Prepare stable 4.0.1
+
+- Superseded the unpublished v4.0.0 draft with a new 4.0.1 version and
+  release notes that include the archive-wide ZIP fix and 3.x account reset.
+  Retained the previous tag and draft. Keep #53 open and labeled in-review.
+- Verified cargo fmt --all --check, cargo test --locked --workspace (216),
+  cargo clippy --locked --workspace --all-targets -- -D warnings, pnpm check,
+  pnpm test (19), pnpm build and git diff --check.
