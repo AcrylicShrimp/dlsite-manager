@@ -1581,3 +1581,7 @@
   migration in the packaged binary. Existing name-language browser QA passed.
   Updated docs/todo.md and ran git diff --check. Windows/Linux native UI and
   actual in-app installation were not exercised.
+- Restored the full 3.x migration guide at the top of the published 4.1.0
+  notes, with separate 4.0.1 instructions. Verified the Latest release body
+  matches docs/releases/4.1.0.md, the warning is the first H2, asset IDs are
+  unchanged and git diff --check passes. Documentation only.
