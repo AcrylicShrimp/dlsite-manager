@@ -330,6 +330,7 @@ pub enum ProductSourceGroup {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ProductListQuery {
+    pub hidden_only: bool,
     pub search: Option<String>,
     pub account_id: Option<String>,
     pub account_ids: Vec<String>,
@@ -350,6 +351,7 @@ pub struct ProductListQuery {
 impl Default for ProductListQuery {
     fn default() -> Self {
         Self {
+            hidden_only: false,
             search: None,
             account_id: None,
             account_ids: Vec::new(),
@@ -785,6 +787,12 @@ impl Storage {
             maker_name.as_deref(),
             &raw_json,
         ))
+    }
+
+    pub async fn set_work_hidden(&self, work_id: &str, hidden: bool) -> Result<()> {
+        let mut transaction = self.begin_write().await?;
+        transaction.set_work_hidden(work_id, hidden).await?;
+        transaction.commit().await
     }
 
     pub async fn set_work_custom_tags(
@@ -1544,6 +1552,19 @@ impl WriteTransaction<'_> {
         Ok(())
     }
 
+    async fn set_work_hidden(&mut self, work_id: &str, hidden: bool) -> Result<()> {
+        let transaction = self
+            .transaction
+            .as_mut()
+            .ok_or(StorageError::TransactionFinished)?;
+        let result = sqlx::query("UPDATE works SET hidden = ?2 WHERE work_id = ?1")
+            .bind(work_id)
+            .bind(bool_to_i64(hidden))
+            .execute(&mut **transaction)
+            .await?;
+        ensure_changed(result, "work", work_id)
+    }
+
     pub async fn set_work_custom_tags(&mut self, work_id: &str, tags: &[String]) -> Result<()> {
         self.ensure_work_exists(work_id).await?;
         let transaction = self
@@ -1949,6 +1970,9 @@ fn work_download_state_from_product_row(
 fn push_product_visibility_filter(builder: &mut QueryBuilder<Sqlite>, query: &ProductListQuery) {
     let account_ids = product_account_ids(query);
 
+    builder
+        .push(" AND w.hidden = ")
+        .push_bind(bool_to_i64(query.hidden_only));
     builder.push(" AND (");
     push_product_owned_condition(builder, &account_ids);
 
@@ -2690,6 +2714,7 @@ fn ensure_changed(result: SqliteQueryResult, entity: &'static str, id: &str) -> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    mod hidden_works;
     mod language_priority;
     mod localized_names;
 
@@ -2795,7 +2820,7 @@ mod tests {
             .fetch_one(&storage.pool)
             .await?;
 
-        assert_eq!(migration_count, 8);
+        assert_eq!(migration_count, 9);
 
         Ok(())
     }

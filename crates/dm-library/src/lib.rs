@@ -846,6 +846,10 @@ impl Library {
         Ok(self.storage.product_detail(work_id, &priority).await?)
     }
 
+    pub async fn set_product_hidden(&self, work_id: &str, hidden: bool) -> Result<()> {
+        Ok(self.storage.set_work_hidden(work_id, hidden).await?)
+    }
+
     pub async fn set_product_custom_tags(
         &self,
         work_id: &str,
@@ -1483,6 +1487,15 @@ impl Library {
     ) -> Result<BulkWorkDownloadSelection> {
         if cancellation_token.is_some_and(CancellationToken::is_cancelled) {
             return Err(LibraryError::Cancelled);
+        }
+
+        // Hidden is a management view. Never turn it into a bulk download.
+        if query.hidden_only {
+            return Ok(BulkWorkDownloadSelection {
+                total_count: 0,
+                skipped_downloaded_count: 0,
+                items: Vec::new(),
+            });
         }
 
         let allowed_work_ids =
@@ -4533,6 +4546,71 @@ mod tests {
 
         std::fs::remove_dir_all(root).unwrap();
 
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn hidden_works_are_excluded_from_bulk_preview_and_reselection() -> Result<()> {
+        let library = migrated_library().await?;
+        add_test_account(&library).await?;
+        library
+            .sync_account_with_source(AccountSyncRequest::new("account-a"), &sync_source())
+            .await?;
+        let query = ProductListQuery::default();
+        let before = library.select_bulk_candidates(&query, false).await?;
+        assert_eq!(before.work_ids.len(), 2);
+        library.set_product_hidden("RJ000001", true).await?;
+        let after = library.select_bulk_candidates(&query, false).await?;
+        assert_eq!(after.work_ids, ["RJ000002"]);
+        let hidden = ProductListQuery {
+            hidden_only: true,
+            ..Default::default()
+        };
+        assert!(library
+            .select_bulk_candidates(&hidden, false)
+            .await?
+            .work_ids
+            .is_empty());
+        let preview = library
+            .preview_download_products_with_source(
+                BulkWorkDownloadPreviewRequest {
+                    query: query.clone(),
+                    work_ids: Some(before.work_ids.clone()),
+                    skip_downloaded: false,
+                    cancellation_token: None,
+                    progress_sink: None,
+                },
+                &FakeDownloadSource,
+            )
+            .await?;
+        assert_eq!(preview.total_count, 1);
+        assert_eq!(preview.works[0].work_id, "RJ000002");
+        let root = tempfile::tempdir()?;
+        let report = library
+            .download_products_with_source(
+                BulkWorkDownloadRequest {
+                    work_ids: Some(before.work_ids),
+                    ..BulkWorkDownloadRequest::new(
+                        query.clone(),
+                        &root.path().join("library"),
+                        &root.path().join("downloads"),
+                    )
+                },
+                &FakeDownloadSource,
+            )
+            .await?;
+        assert_eq!(report.succeeded_count, 1);
+        assert!(!root.path().join("library/RJ000001").exists());
+        assert!(root.path().join("library/RJ000002").exists());
+        library.set_product_hidden("RJ000001", false).await?;
+        assert_eq!(
+            library
+                .select_bulk_candidates(&query, false)
+                .await?
+                .work_ids
+                .len(),
+            2
+        );
         Ok(())
     }
 

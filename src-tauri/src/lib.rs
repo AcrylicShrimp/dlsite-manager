@@ -494,6 +494,26 @@ async fn save_product_cover(
 }
 
 #[tauri::command]
+async fn set_product_hidden(
+    state: State<'_, AppState>,
+    work_id: String,
+    hidden: bool,
+) -> Result<(), String> {
+    state
+        .audit
+        .operation("set_product_hidden")
+        .command(async {
+            let work_id = normalize_required_id(work_id)?;
+            state
+                .library
+                .set_product_hidden(&work_id, hidden)
+                .await
+                .map_err(command_error)
+        })
+        .await
+}
+
+#[tauri::command]
 async fn set_product_custom_tags(
     state: State<'_, AppState>,
     request: SetProductCustomTagsRequest,
@@ -2046,6 +2066,8 @@ impl From<AccountRemovalReport> for AccountRemovalReportDto {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct ListProductsRequest {
+    #[serde(default)]
+    hidden_only: bool,
     search: Option<String>,
     account_id: Option<String>,
     account_ids: Option<Vec<String>>,
@@ -2065,6 +2087,7 @@ struct ListProductsRequest {
 impl ListProductsRequest {
     fn into_query(self) -> Result<ProductListQuery, String> {
         Ok(ProductListQuery {
+            hidden_only: self.hidden_only,
             search: normalize_optional_string(self.search)?,
             account_id: normalize_optional_id(self.account_id)?,
             account_ids: normalize_optional_ids(self.account_ids)?,
@@ -2631,6 +2654,8 @@ struct StartWorkDownloadRequest {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct BulkWorkDownloadCommandRequest {
+    #[serde(default)]
+    hidden_only: bool,
     search: Option<String>,
     account_id: Option<String>,
     account_ids: Option<Vec<String>>,
@@ -2649,7 +2674,11 @@ struct BulkWorkDownloadCommandRequest {
 
 impl BulkWorkDownloadCommandRequest {
     fn to_query(&self) -> Result<ProductListQuery, String> {
+        if self.hidden_only {
+            return Err("Bulk download is unavailable in Hidden.".to_owned());
+        }
         Ok(ProductListQuery {
+            hidden_only: false,
             search: normalize_optional_string(self.search.clone())?,
             account_id: normalize_optional_id(self.account_id.clone())?,
             account_ids: normalize_optional_ids(self.account_ids.clone())?,
@@ -3675,6 +3704,7 @@ pub fn run() {
                 get_product_detail,
                 save_product_cover,
                 set_product_custom_tags,
+                set_product_hidden,
                 start_account_sync,
                 start_work_download,
                 start_bulk_work_download,
@@ -3737,6 +3767,17 @@ mod tests {
             let invalid: SaveSettingsRequest =
                 serde_json::from_value(json!({ "languagePriority": value })).unwrap();
             assert!(invalid.into_app_settings_patch().is_err());
+        }
+    }
+
+    #[test]
+    fn hidden_scope_is_explicit_and_never_bulk_downloadable() {
+        for hidden in [false, true] {
+            let json = json!({"hiddenOnly": hidden});
+            let list: ListProductsRequest = serde_json::from_value(json.clone()).unwrap();
+            assert_eq!(list.into_query().unwrap().hidden_only, hidden);
+            let bulk: BulkWorkDownloadCommandRequest = serde_json::from_value(json).unwrap();
+            assert_eq!(bulk.to_query().is_err(), hidden);
         }
     }
 

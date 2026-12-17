@@ -1543,3 +1543,14 @@
 - Posted issuecomment-7809774151 requesting 4.0.1 feedback on #53. Verified
   the issue is open with enhancement and in-review labels. Updated todo and
   ran git diff --check.
+
+## 2026-12-18 — Hidden works (#20)
+
+- Added a local works.hidden preference, exclusive list/facet scope, and
+  set_product_hidden through dm-storage, dm-library and Tauri. Bulk preview,
+  candidate selection and execution exclude hidden works. The separate
+  issue #12 follow-up remains in the earlier WebView worktree.
+- cargo test --locked --workspace passed (220 tests), including migration
+  from the previous schema, resync and reopen with two owners, local files,
+  search, counts, facets, bulk reselection and IPC scope. cargo fmt --all and
+  git diff --check passed. See docs/designs/2026-12-18.00-hidden-works.md.

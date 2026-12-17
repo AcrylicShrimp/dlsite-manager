@@ -501,6 +501,7 @@ fn legacy_operation(value: &str) -> &str {
         | "scan_local_work_downloads"
         | "set_account_enabled"
         | "set_product_custom_tags"
+        | "set_product_hidden"
         | "settings.save"
         | "start_account_sync"
         | "start_bulk_work_download"
