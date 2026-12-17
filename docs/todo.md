@@ -1,8 +1,9 @@
 # Next steps
 
-- [4.1.0](releases/4.1.0.md) adds [hidden works](designs/2026-12-18.00-hidden-works.md)
-  for #20. Verify CI, platform builds, assets and updater metadata before
-  publication. Test native Windows and Linux context menus when available.
+- [4.1.0](releases/4.1.0.md) shipped [hidden works](designs/2026-12-18.00-hidden-works.md)
+  for #20 as Latest. All builds, checksums, signatures and the public updater
+  manifest passed verification. Native Windows/Linux context menus and an
+  installed-app update remain untested.
 
 - [4.0.1](releases/4.0.1.md) shipped as Latest. Leave 4.0.0 in draft.
   All platform builds, checksums, updater signatures and the public manifest
@@ -15,7 +16,7 @@
   awaiting reporter feedback on 4.0.1.
 - [Play v4 sync](designs/2026-12-17.01-play-api-inventory.md) is implemented.
   macOS WebView validation and full sync passed with an isolated test DB.
-  Retest the 4.0.1 UI on Windows and Linux. Archive
+  Retest the current UI on Windows and Linux. Archive
   downloads continue to use v3, including split and serial cases.
 
 - [ZIP filename detection](designs/2026-11-15.00-zip-filename-encoding.md)

@@ -1568,3 +1568,16 @@
   direct 3.x upgrades. Re-ran cargo fmt --all --check, locked workspace
   tests (220), strict all-target Clippy, pnpm check, pnpm test (19), pnpm
   build and git diff --check successfully.
+
+## 2026-12-18 — Publish stable 4.1.0
+
+- Published v4.1.0 / 38d16b9 as Latest for #20. Main CI 50099509517,
+  release CI 50099510296 and release run 50099509981 passed. Verified the
+  public release body and all 13 assets, three SHA-256 lists, four updater
+  signatures and signed versions, plus platform URLs and byte equality of
+  public latest/download/latest.json with the verified manifest.
+- macOS workflow files matched release assets. codesign --verify --deep
+  --strict passed. Confirmed ARM64, version 4.1.0, hidden-work command and
+  migration in the packaged binary. Existing name-language browser QA passed.
+  Updated docs/todo.md and ran git diff --check. Windows/Linux native UI and
+  actual in-app installation were not exercised.
