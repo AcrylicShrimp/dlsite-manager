@@ -1409,3 +1409,17 @@
   preference wording to the existing name-language feature in both local and
   published release notes. Verified exact local/GitHub release-body agreement
   and whitespace; no code tests needed for this documentation-only change.
+
+## 2026-12-17 — Issue #53 WebView login experiment
+
+- Reproduced the initial login GET 403 with the default dm-api client and
+  observed cf-mitigated=challenge before credential submission. The isolated
+  webview_login Cargo example tests private WebView sign-in, Play purchases,
+  fresh-process session restore via stdin and optional one-byte download.
+  Production credentials, account data and login behavior are unchanged.
+- Passed cargo fmt --all -- --check, cargo test --locked -p dlsite-manager
+  --example webview_login (2 tests), and cargo clippy on the same target
+  with --no-deps -- -D warnings. macOS cargo run reached the DLsite login
+  page. An unauthenticated check returned 401 and exit 1 after accounting
+  for the native event loop returning zero. See the design note for the
+  outstanding signed-in and cross-platform desktop checks.

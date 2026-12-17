@@ -38,6 +38,7 @@ tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["registry"] }
 
 [dev-dependencies]
+cookie_store = { version = "0.22.1", features = ["serde_json"] }
 dm-archive = { path = "../crates/dm-archive" }
 tempfile = "3.27.0"
 zip = { version = "8.6.0", default-features = false, features = ["deflate"] }

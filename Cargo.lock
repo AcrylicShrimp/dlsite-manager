@@ -1010,6 +1010,7 @@ name = "dlsite-manager"
 version = "3.6.0"
 dependencies = [
  "async-trait",
+ "cookie_store",
  "dm-api",
  "dm-archive",
  "dm-audit",

@@ -1,5 +1,9 @@
 # Next steps
 
+- [#53 WebView login experiment](designs/2026-12-17.00-webview-login.md) — test a real
+  sign-in, purchases, fresh-process session restore and one-byte download on desktop
+  before changing production authentication.
+
 - Issue #50 shipped in stable 3.6.0: ZIP filenames honor explicit Unicode information;
   unlabeled names use strict CP932 directly; undecodable names fail without CP437 fallback. Synthetic
   extraction, encoding-error cleanup and decoded-path safety regressions pass.
