@@ -1435,3 +1435,22 @@
 - Deferred the reported ZIP decoding failure at the maintainer's request.
   Ignored /test-bin/ and verified with git check-ignore and git diff --check.
   No archive inspection or extraction performed.
+
+## 2026-12-17 — Play v4 investigation, local only
+
+- Catalogued the public Play manifest in docs/designs/2026-12-17.01-play-api-inventory.md.
+  Verified 51 method/path pairs against the shared client and four separately
+  constructed requests. The site's ZIP actions still use v3. The v4 signature
+  endpoint supplies media parameters. No production request paths changed.
+- Used an isolated WebView and a temporary private session for a read-only
+  live comparison. Full sales lengths and work/date sets agreed. Both versions
+  returned the same 97 of 100 sampled IDs, with all compared fields matching
+  after normalization. A 1,000-ID v4 batch also succeeded. Removed the temporary
+  session and login helper. No credentials, account IDs or response dumps saved
+  in the repository. No push requested.
+- Added the session-based probe_play_v4 example. After the live run, tightened
+  duplicate comparison and verified with cargo test --locked -p dm-api --lib
+  --example probe_play_v4 (21 passed), cargo clippy --locked -p dm-api
+  --example probe_play_v4 -- -D warnings, cargo fmt --all --check and
+  git diff --check. Production-account pagination and split/serial downloads
+  were not exercised.

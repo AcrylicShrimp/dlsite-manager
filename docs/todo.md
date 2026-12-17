@@ -4,8 +4,10 @@
   confirmed Windows sign-in and a real download in the integrated app.
   Still verify session expiry, wrong-account rejection, a real Cloudflare
   challenge and signed-in macOS/Linux flows. Announce the reset before release.
-- For the next slice, compare Play v4 count, sales, works and signed downloads with v3.
-  Keep versioned purchase and download APIs on v3 for this login change.
+- [Play v4 research](designs/2026-12-17.01-play-api-inventory.md) is complete.
+  Next, migrate count (including session validation), sales and works to v4.
+  Keep ZIP downloads on v3. Cover translated makers, nullable dates, missing
+  details, tags and cached size in regression tests before changing production.
 
 - Deferred ZIP investigation — a downloaded archive failed strict filename
   decoding. Use the local test-bin/ sample later to check the Unicode metadata
