@@ -1,6 +1,6 @@
 {
   "name": "dlsite-manager",
-  "version": "4.0.1",
+  "version": "4.1.0",
   "description": "Desktop manager for DLsite works and libraries.",
   "type": "module",
   "scripts": {

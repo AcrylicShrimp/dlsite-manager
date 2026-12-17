@@ -1563,3 +1563,8 @@
   used the built frontend, real IPC and a unique synthetic SQLite profile
   across three launches to verify hide, persistence and restore. The normal
   app configuration is restored. No live account or user database was used.
+- Prepared stable 4.1.0 for #20, updating the four app version references
+  and user-facing release notes. Highlighted the existing account reset for
+  direct 3.x upgrades. Re-ran cargo fmt --all --check, locked workspace
+  tests (220), strict all-target Clippy, pnpm check, pnpm test (19), pnpm
+  build and git diff --check successfully.

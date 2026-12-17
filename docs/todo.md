@@ -1,5 +1,9 @@
 # Next steps
 
+- [4.1.0](releases/4.1.0.md) adds [hidden works](designs/2026-12-18.00-hidden-works.md)
+  for #20. Verify CI, platform builds, assets and updater metadata before
+  publication. Test native Windows and Linux context menus when available.
+
 - [4.0.1](releases/4.0.1.md) shipped as Latest. Leave 4.0.0 in draft.
   All platform builds, checksums, updater signatures and the public manifest
   passed verification. Actual in-app upgrade testing remains outstanding.
