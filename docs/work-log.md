@@ -1526,3 +1526,6 @@
 - Verified cargo fmt --all --check, cargo test --locked --workspace (216),
   cargo clippy --locked --workspace --all-targets -- -D warnings, pnpm check,
   pnpm test (19), pnpm build and git diff --check.
+- Put the 3.x account reset and recovery steps under an H2 BREAKING CHANGES
+  heading at the top of the 4.0.1 notes per maintainer request. Verified
+  heading order and git diff --check. Only v4.0.1 is to be published.
