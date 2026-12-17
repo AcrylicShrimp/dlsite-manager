@@ -1,5 +1,9 @@
 # Next steps
 
+- [4.0.0](releases/4.0.0.md) is prepared for stable publication. Verify CI,
+  release assets, signatures and the public updater manifest before marking
+  publication complete. Leave #53 open with in-review for reporter testing.
+
 - [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — the maintainer
   confirmed Windows sign-in and a real download in the integrated app.
   Still verify session expiry, wrong-account rejection, a real Cloudflare

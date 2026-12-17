@@ -1480,3 +1480,13 @@
   with opt-in live tests disabled), as did cargo clippy --locked --workspace
   --all-targets -- -D warnings, cargo fmt --all --check and git diff --check.
   No Windows/Linux UI or fresh archive download run in this API slice.
+
+## 2026-12-17 — Prepare stable 4.0.0
+
+- Bumped package.json, Tauri configuration, app Cargo manifest and lockfile
+  for the breaking account reset. Release notes lead with sign-in readiness,
+  data retention and re-sync steps. Replaced the in progress label on #53
+  with in-review and kept the issue open for reporter confirmation.
+- Local cargo fmt --all --check, cargo test --workspace --locked (214 tests),
+  cargo clippy --workspace --all-targets --locked -- -D warnings, pnpm check,
+  pnpm test (19 tests), pnpm build and git diff --check passed.
