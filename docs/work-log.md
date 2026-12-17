@@ -1429,3 +1429,6 @@
   (19 passed), pnpm build and git diff --check. A temporary isolated macOS
   smoke on the dependency-refresh checkout opened and cancelled the new
   sign-in window twice without opening the production database.
+- The maintainer confirmed Windows sign-in and a real download on the
+  integrated WebView branch. This exercises the required Play customer ID
+  check. Updated docs/todo.md and ran git diff --check (docs only).

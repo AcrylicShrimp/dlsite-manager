@@ -1,10 +1,9 @@
 # Next steps
 
-- [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — verify
-  signed-in Play customer IDs and automatic reauthentication across two accounts
-  using the QA profile, including a real Cloudflare challenge and Windows/Linux.
-  Announce the account reset before release. The Windows PoC passed the session,
-  purchases, fresh-process restore and one-byte download checks without a challenge.
+- [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — the maintainer
+  confirmed Windows sign-in and a real download in the integrated app.
+  Still verify session expiry, wrong-account rejection, a real Cloudflare
+  challenge and signed-in macOS/Linux flows. Announce the reset before release.
 - For the next slice, compare Play v4 count, sales, works and signed downloads with v3.
   Keep versioned purchase and download APIs on v3 for this login change.
 
