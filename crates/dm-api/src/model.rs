@@ -76,11 +76,110 @@ pub struct Purchase {
     pub purchased_at: DateTime<Utc>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+/// Play returns a batch of metadata, which can omit individual purchased works.
+#[derive(Deserialize)]
 pub struct WorksResponse {
+    #[serde(deserialize_with = "deserialize_works")]
     pub works: Vec<Work>,
 }
 
+fn deserialize_works<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Vec<Work>, D::Error> {
+    let rows = Vec::<PlayWork>::deserialize(deserializer)?;
+    Ok(rows.into_iter().map(Work::from).collect())
+}
+
+#[derive(Deserialize)]
+struct PlayWork {
+    workno: WorkId,
+    name: LocalizedText,
+    maker: Maker,
+    original_maker: Option<Maker>,
+    work_type: WorkKind,
+    age: AgeCategory,
+    #[serde(default, deserialize_with = "deserialize_vec_or_default")]
+    genre_ids: Vec<i64>,
+    images: PlayImages,
+    release_date: Option<DateTime<Utc>>,
+    last_release_date: Option<DateTime<Utc>>,
+    #[serde(default, deserialize_with = "deserialize_vec_or_default")]
+    tags: Vec<PlayTag>,
+    pc_file_size: Option<u64>,
+    #[serde(flatten)]
+    extra: BTreeMap<String, Value>,
+}
+
+#[derive(Deserialize)]
+struct PlayImages {
+    #[serde(deserialize_with = "play_image_url")]
+    main: Url,
+    #[serde(deserialize_with = "play_image_url")]
+    thumb: Url,
+}
+
+fn play_image_url<'de, D: Deserializer<'de>>(deserializer: D) -> Result<Url, D::Error> {
+    let value = String::deserialize(deserializer)?;
+    // Some Play image pairs omit the scheme and inherit HTTPS from the page.
+    let url = if value.starts_with("//") {
+        Url::parse(&format!("https:{value}"))
+    } else {
+        Url::parse(&value)
+    }
+    .map_err(D::Error::custom)?;
+    if !matches!(url.scheme(), "https" | "http") || url.host_str().is_none() {
+        return Err(D::Error::custom("expected a web image URL"));
+    }
+    Ok(url)
+}
+
+#[derive(Deserialize)]
+struct PlayTag {
+    classification: String,
+    name: String,
+}
+
+impl From<PlayWork> for Work {
+    fn from(mut row: PlayWork) -> Self {
+        // Never let extra wire fields shadow serialized cache keys. In particular,
+        // purchases come from content/sales, not the nullable batch sales_date.
+        for key in [
+            "age_category",
+            "work_files",
+            "regist_date",
+            "sales_date",
+            "upgrade_date",
+            "content_size",
+        ] {
+            row.extra.remove(key);
+        }
+        Self {
+            id: row.workno,
+            name: row.name,
+            maker: row.original_maker.unwrap_or(row.maker),
+            work_kind: row.work_type,
+            age_category: row.age,
+            genre_ids: row.genre_ids,
+            thumbnail: WorkThumbnail {
+                full: row.images.main,
+                small_square: row.images.thumb,
+            },
+            registered_at: row.release_date,
+            published_at: row.release_date,
+            updated_at: row.last_release_date,
+            tags: row
+                .tags
+                .into_iter()
+                .map(|tag| WorkTag {
+                    key: tag.classification,
+                    value: tag.name,
+                })
+                .collect(),
+            content_size: row.pc_file_size,
+            extra: row.extra,
+        }
+    }
+}
+
+/// Normalized library record. Its serialized keys are consumed by SQLite queries.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Work {
     #[serde(rename = "workno")]
@@ -599,30 +698,51 @@ mod tests {
     }
 
     #[test]
-    fn decodes_work_fixture() {
-        let json = r#"
-        {
-          "workno": "RJ123456",
-          "name": { "ja_JP": "作品", "en_US": "Work" },
-          "maker": { "id": "RG00000", "name": { "ja_JP": "サークル" } },
-          "work_type": "SOU",
-          "age_category": "r18",
-          "genre_ids": [1, 2, 3],
-          "work_files": {
-            "main": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ123000/RJ123456_img_main.jpg",
-            "sam": "https://img.dlsite.jp/modpub/images2/work/doujin/RJ123000/RJ123456_img_sam.jpg"
-          },
-          "regist_date": "2024-01-02T03:04:05Z",
-          "sales_date": "2024-01-03",
-          "upgrade_date": null,
-          "tags": [{ "class": "genre", "name": "tag" }]
-        }"#;
+    fn decodes_v4_batch_as_stable_library_records() {
+        let response: WorksResponse =
+            serde_json::from_str(include_str!("../tests/fixtures/works-v4.json")).unwrap();
+        let [translated, original] = response.works.as_slice() else {
+            panic!("expected two works")
+        };
+        assert_eq!(translated.id.as_ref(), "RJ000001");
+        assert_eq!(translated.name.get(&Language::English).unwrap(), "Work");
+        assert_eq!(translated.maker.id, "RG00001");
+        assert_eq!(translated.work_kind.code, "SOU");
+        assert_eq!(translated.age_category, AgeCategory::R18);
+        assert_eq!(translated.tags[0].key, "genre");
+        assert_eq!(translated.tags[0].value, "tag");
+        assert_eq!(translated.published_at, translated.registered_at);
+        assert!(translated.updated_at > translated.published_at);
+        assert!(!translated.extra.contains_key("sales_date"));
+        assert_eq!(translated.extra["downloadable"], true);
+        let cached = serde_json::to_value(translated).unwrap();
+        assert_eq!(cached["sales_date"], "2024-01-02T03:04:05Z");
+        assert_eq!(cached["work_files"]["sam"], "https://example.org/thumb.jpg");
+        assert_eq!(cached["tags"][0]["class"], "genre");
+        assert_eq!(cached["content_size"], 12345);
+        assert_eq!(original.maker.id, "RG00002");
+        assert_eq!(
+            original.thumbnail.full.as_str(),
+            "https://example.org/2.jpg"
+        );
+        assert_eq!(
+            original.thumbnail.small_square.as_str(),
+            "https://example.org/2_thumb.jpg"
+        );
+        assert_eq!(original.registered_at, None);
+        assert_eq!(original.published_at, None);
+        assert_eq!(original.updated_at, None);
+        assert!(original.tags.is_empty());
+    }
 
-        let work: Work = serde_json::from_str(json).unwrap();
-        assert_eq!(work.id.as_ref(), "RJ123456");
-        assert_eq!(work.name.get(&Language::English).unwrap(), "Work");
-        assert_eq!(work.work_kind.code, "SOU");
-        assert_eq!(work.age_category, AgeCategory::R18);
-        assert_eq!(work.tags[0].value, "tag");
+    #[test]
+    fn empty_batch_is_valid_but_incomplete_metadata_is_an_error() {
+        assert!(serde_json::from_str::<WorksResponse>(r#"{"works":[]}"#)
+            .unwrap()
+            .works
+            .is_empty());
+        assert!(
+            serde_json::from_str::<WorksResponse>(r#"{"works":[{"workno":"RJ000001"}]}"#).is_err()
+        );
     }
 }

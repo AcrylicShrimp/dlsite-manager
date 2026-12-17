@@ -1463,3 +1463,13 @@
   exist. The inventory records how to reproduce it at the research revision.
   cargo test --locked -p dm-api --lib (20 tests), cargo fmt --all and
   git diff --check passed.
+- Replaced both typed and raw work lookup with Play v4 worknos batches and
+  a typed PlayWork conversion. Preserve the original maker, stable cache
+  keys, tags, sizes and release dates. Retry only the pending IDs when the
+  server supplies a strictly smaller limit. ZIP downloads remain on v3.
+  The first isolated live sync failed on scheme-relative image URLs omitted
+  from the research sample. After resolving both image fields against HTTPS,
+  WebView validation and a full multi-batch account sync passed against
+  in-memory SQLite, with ownership, size and image present in product detail.
+  Removed local smoke helpers and the temporary session. cargo test --locked
+  -p dm-api --lib, cargo fmt --all --check and git diff --check passed.

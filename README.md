@@ -127,9 +127,9 @@ Live DLsite API/download tests are env-gated. Use the `.env.example` files in th
 
 ## Architecture
 
-The app keeps DLsite/domain behavior in reusable Rust crates and leaves the Tauri layer as a thin adapter. The current implementation targets DLsite Play v3 APIs.
+The app keeps DLsite/domain behavior in reusable Rust crates and leaves the Tauri layer as a thin adapter. The app syncs purchases and work metadata through DLsite Play v4 and uses the v3 archive download endpoint.
 
-- `crates/dm-api` - DLsite Play v3 API, authentication, metadata, download-plan discovery, authenticated byte streams
+- `crates/dm-api` - DLsite Play API, authentication, metadata, download-plan discovery, authenticated byte streams
 - `crates/dm-download` - resumable file downloads and progress reporting
 - `crates/dm-archive` - archive classification and extraction
 - `crates/dm-storage` - SQLite persistence and SQLx migrations

@@ -22,7 +22,7 @@ use url::Url;
 
 const CONTENT_COUNT_URL: &str = "https://play.dlsite.com/api/v4/content/count";
 const CONTENT_SALES_URL: &str = "https://play.dlsite.com/api/v4/content/sales";
-const CONTENT_WORKS_URL: &str = "https://play.dlsite.com/api/v3/content/works";
+const CONTENT_WORKS_URL: &str = "https://play.dlsite.com/api/v4/content/works";
 const DOWNLOAD_URL: &str = "https://play.dlsite.com/api/v3/download";
 const PUBLIC_PRODUCT_URL: &str = "https://www.dlsite.com/home/api/=/product.json";
 const HOME_SERIAL_URL: &str = "https://www.dlsite.com/home/serial/=/product_id/";
@@ -58,7 +58,7 @@ fn endpoint_role(url: &Url) -> &'static str {
         (Some("play.dlsite.com"), "/api/authorize") => "login",
         (Some("play.dlsite.com"), "/api/v4/content/count") => "loadingCount",
         (Some("play.dlsite.com"), "/api/v4/content/sales") => "purchases",
-        (Some("play.dlsite.com"), "/api/v3/content/works") => "works",
+        (Some("play.dlsite.com"), "/api/v4/content/works") => "works",
         (Some("play.dlsite.com"), "/api/v3/download") => "download",
         (Some("www.dlsite.com"), "/home/api/=/product.json") => "metadata",
         _ => "other",
@@ -184,38 +184,40 @@ impl DlsiteClient {
             return Ok(Vec::new());
         }
 
-        'load: loop {
-            let limit = self.works_batch_limit().await;
-            let mut works = Vec::new();
-
-            for chunk in ids.chunks(limit) {
-                match self.works_batch(chunk).await {
-                    Ok(chunk_works) => works.extend(chunk_works),
-                    Err(DmApiError::BatchLimitExceeded { limit, .. }) if limit > 0 => {
-                        self.set_works_batch_limit(limit).await;
-                        continue 'load;
-                    }
-                    Err(err) => return Err(err),
+        let mut limit = self.works_batch_limit().await;
+        let mut works = Vec::with_capacity(ids.len());
+        let mut pending = ids;
+        while !pending.is_empty() {
+            let (chunk, rest) = pending.split_at(limit.min(pending.len()));
+            match self.works_batch(chunk).await {
+                Ok(batch) => {
+                    works.extend(batch);
+                    pending = rest;
                 }
+                Err(DmApiError::BatchLimitExceeded { limit: smaller, .. })
+                    if (1..chunk.len()).contains(&smaller) =>
+                {
+                    limit = smaller;
+                    self.set_works_batch_limit(limit).await;
+                }
+                Err(error) => return Err(error),
             }
-
-            return Ok(works);
         }
+        Ok(works)
+    }
+
+    fn works_request(&self, ids: &[WorkId]) -> reqwest::RequestBuilder {
+        #[derive(serde::Serialize)]
+        struct Batch<'a> {
+            worknos: &'a [WorkId],
+        }
+        self.http
+            .post(CONTENT_WORKS_URL)
+            .json(&Batch { worknos: ids })
     }
 
     pub async fn works_batch(&self, ids: &[WorkId]) -> Result<Vec<Work>> {
-        let endpoint = Url::parse(CONTENT_WORKS_URL)?;
-        let ids = ids
-            .iter()
-            .map(|id| id.as_ref().to_owned())
-            .collect::<Vec<_>>();
-
-        let res = self
-            .http
-            .post(endpoint)
-            .json(&ids)
-            .diagnostic_send()
-            .await?;
+        let res = self.works_request(ids).diagnostic_send().await?;
         let status = res.status();
 
         if status == StatusCode::UNAUTHORIZED {
@@ -287,18 +289,7 @@ impl DlsiteClient {
         ids: &[WorkId],
         body_limit: usize,
     ) -> Result<RawResponse> {
-        let endpoint = Url::parse(CONTENT_WORKS_URL)?;
-        let ids = ids
-            .iter()
-            .map(|id| id.as_ref().to_owned())
-            .collect::<Vec<_>>();
-        let res = self
-            .http
-            .post(endpoint)
-            .json(&ids)
-            .diagnostic_send()
-            .await?;
-
+        let res = self.works_request(ids).diagnostic_send().await?;
         RawResponse::from_response_with_body_limit(res, body_limit).await
     }
 
@@ -964,6 +955,29 @@ mod tests {
                 assert_eq!(endpoint_role(request.url()), role);
             }
         }
+    }
+
+    #[tokio::test]
+    async fn works_use_v4_envelope_and_count_limit_while_archives_stay_on_v3() {
+        let client = DlsiteClient::new(Default::default()).unwrap();
+        let request = client
+            .works_request(&[WorkId::from("RJ000001"), WorkId::from("RJ000002")])
+            .build()
+            .unwrap();
+        assert_eq!(request.method(), reqwest::Method::POST);
+        assert_eq!(
+            request.url().as_str(),
+            "https://play.dlsite.com/api/v4/content/works"
+        );
+        assert_eq!(endpoint_role(request.url()), "works");
+        let body: Value =
+            serde_json::from_slice(request.body().unwrap().as_bytes().unwrap()).unwrap();
+        assert_eq!(body, serde_json::json!({"worknos":["RJ000001","RJ000002"]}));
+        let count =
+            serde_json::from_str(r#"{"user":1234,"page_limit":1000,"concurrency":6}"#).unwrap();
+        client.cache_limits_from_count(&count).await;
+        assert_eq!(client.works_batch_limit().await, 1000);
+        assert_eq!(DOWNLOAD_URL, "https://play.dlsite.com/api/v3/download");
     }
 
     #[test]

@@ -1,0 +1,35 @@
+{
+  "works": [
+    {
+      "workno": "RJ000001",
+      "name": {"ja_JP": "作品", "en_US": "Work"},
+      "maker": {"id": "RG00002", "name": {"ja_JP": "Translation"}},
+      "original_maker": {"id": "RG00001", "name": {"ja_JP": "Original"}},
+      "work_type": "SOU",
+      "age": "r18",
+      "genre_ids": [1, 2, 3],
+      "images": {"main": "https://example.org/main.jpg", "thumb": "https://example.org/thumb.jpg"},
+      "release_date": "2024-01-02T03:04:05Z",
+      "last_release_date": "2024-02-03T04:05:06Z",
+      "sales_date": null,
+      "tags": [{"classification": "genre", "name": "tag"}, {"classification": "voice_by", "name": "Voice One"}],
+      "pc_file_size": 12345,
+      "sp_file_size": 6789,
+      "downloadable": true
+    },
+    {
+      "workno": "RJ000002",
+      "name": {"ja_JP": "Second"},
+      "maker": {"id": "RG00002", "name": {"ja_JP": "Maker"}},
+      "original_maker": null,
+      "work_type": "SOU",
+      "age": "all",
+      "images": {"main": "//example.org/2.jpg", "thumb": "//example.org/2_thumb.jpg"},
+      "release_date": null,
+      "last_release_date": null,
+      "sales_date": null,
+      "tags": [],
+      "pc_file_size": 100
+    }
+  ]
+}
