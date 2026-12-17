@@ -1,20 +1,21 @@
 # Next steps
 
-- Publish [4.0.1](releases/4.0.1.md) with the ZIP fix after verifying
-  CI, all three builds, checksums and updater signatures. Leave 4.0.0
-  unpublished and #53 open in-review pending reporter confirmation.
+- [4.0.1](releases/4.0.1.md) shipped as Latest. Leave 4.0.0 in draft.
+  All platform builds, checksums, updater signatures and the public manifest
+  passed verification. Actual in-app upgrade testing remains outstanding.
 
 - [#53 WebView sign-in](designs/2026-12-17.00-webview-accounts.md) — the maintainer
   confirmed Windows sign-in and a real download in the integrated app.
   Still verify session expiry, wrong-account rejection, a real Cloudflare
-  challenge and signed-in Linux flow. Announce the reset before release.
+  challenge and signed-in Linux flow. Keep #53 open with in-review while
+  awaiting reporter feedback on 4.0.1.
 - [Play v4 sync](designs/2026-12-17.01-play-api-inventory.md) is implemented.
   macOS WebView validation and full sync passed with an isolated test DB.
-  Retest the integrated UI on Windows and Linux before release. Archive
+  Retest the 4.0.1 UI on Windows and Linux. Archive
   downloads continue to use v3, including split and serial cases.
 
 - [ZIP filename detection](designs/2026-11-15.00-zip-filename-encoding.md)
-  now drives extraction. Keep collecting
+  shipped in 4.0.1. Keep collecting
   independently labeled ambiguous examples for any future language predictor.
 
 - Issue #50 shipped in stable 3.6.0: ZIP filenames honor explicit Unicode information;

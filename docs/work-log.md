@@ -1529,3 +1529,17 @@
 - Put the 3.x account reset and recovery steps under an H2 BREAKING CHANGES
   heading at the top of the 4.0.1 notes per maintainer request. Verified
   heading order and git diff --check. Only v4.0.1 is to be published.
+
+## 2026-12-17 — Publish 4.0.1
+
+- Published v4.0.1 (d6e1803) as stable Latest. Left v4.0.0 in draft.
+  CI runs 50078138415 and 50078139860 and release run 50078140349 passed.
+  Verified all 13 assets, the SHA-256 lists, four updater signatures and
+  version comments, three manifest platform entries, and macOS codesign,
+  architecture, version and ZIP fix. Public latest/download/latest.json
+  matched the verified draft bytes. Published notes match docs/releases/4.0.1.md
+  including the H2 BREAKING CHANGES warning. Actual updater installation and
+  Cloudflare challenge completion remain unverified.
+- Posted issuecomment-7809774151 requesting 4.0.1 feedback on #53. Verified
+  the issue is open with enhancement and in-review labels. Updated todo and
+  ran git diff --check.
