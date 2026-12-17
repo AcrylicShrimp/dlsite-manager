@@ -1,19 +1,38 @@
 <script lang="ts">
   import Icon from "$lib/components/workspace/Icon.svelte";
+  import ProductActionMenu from "./ProductActionMenu.svelte";
   import Badges from "$lib/components/workspace/WorkBadges.svelte";
   import { jobLabel } from "$lib/utils/jobs";
   import type { Product, JobSnapshot } from "$lib/model/types";
   let {
     product,
+    hiddenOnly = false,
+    savingVisibility = false,
+    onToggleHidden,
     activeJob = null,
     detailLoading = false,
     onOpenDetails,
   }: {
     product: Product;
+    hiddenOnly?: boolean;
+    savingVisibility?: boolean;
+    onToggleHidden?: (workId: string) => void;
     activeJob?: JobSnapshot | null;
     detailLoading?: boolean;
     onOpenDetails: (product: Product) => void;
   } = $props();
+  let menu = $state<{ left: number; top: number } | null>(null);
+  let cover: HTMLButtonElement;
+
+  function showMenu(event: MouseEvent) {
+    if (!onToggleHidden) return;
+    event.preventDefault();
+    const rect = cover.getBoundingClientRect();
+    menu = event.clientX || event.clientY
+      ? { left: event.clientX, top: event.clientY }
+      : { left: rect.left, top: rect.bottom };
+  }
+
   const status = $derived(
     activeJob
       ? activeJob.status === "queued"
@@ -31,8 +50,9 @@
   );
 </script>
 
-<article class="product-card dm:min-w-0">
+<article class="product-card dm:min-w-0" oncontextmenu={showMenu}>
   <button
+    bind:this={cover}
     type="button"
     class="dm:relative dm:block dm:aspect-[3/2] dm:w-full dm:overflow-hidden dm:rounded-lg dm:border-0 dm:bg-draft-elevated dm:p-0 dm:text-draft-ink dm:cursor-pointer dm:draft-focus-image"
     disabled={detailLoading}
@@ -75,3 +95,23 @@
     {product.makerName ?? "Unknown maker"}
   </p>
 </article>
+{#if menu && onToggleHidden}
+  {#key menu}
+    <ProductActionMenu
+      workId={product.workId}
+      left={menu.left}
+      top={menu.top}
+      {hiddenOnly}
+      busy={savingVisibility}
+      onClose={() => (menu = null)}
+      onOpenDetails={() => {
+        menu = null;
+        onOpenDetails(product);
+      }}
+      onToggleHidden={() => {
+        menu = null;
+        onToggleHidden?.(product.workId);
+      }}
+    />
+  {/key}
+{/if}

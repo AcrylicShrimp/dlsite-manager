@@ -4,6 +4,9 @@
   let {
     workId,
     downloadStatus,
+    hiddenOnly = false,
+    onOpenDetails,
+    onToggleHidden,
     busy = false,
     left,
     top,
@@ -14,7 +17,10 @@
     onDeleteDownload,
   }: {
     workId: string;
-    downloadStatus: WorkDownloadStatus;
+    downloadStatus?: WorkDownloadStatus;
+    hiddenOnly?: boolean;
+    onOpenDetails?: () => void;
+    onToggleHidden?: () => void;
     busy?: boolean;
     left?: number;
     top?: number;
@@ -26,6 +32,39 @@
   } = $props();
 
   const positioned = $derived(left !== undefined && top !== undefined);
+
+  function placeMenu(node: HTMLElement) {
+    if (left === undefined || top === undefined) return;
+    const clamp = (value: number, max: number) => Math.max(6, Math.min(value, max - 6));
+    node.style.left = clamp(left, window.innerWidth - node.offsetWidth) + "px";
+    node.style.top = clamp(top, window.innerHeight - node.offsetHeight) + "px";
+    const previous = document.activeElement;
+    node.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true });
+    const dismiss = () => onClose?.();
+    const outside = (event: Event) => {
+      if (!node.contains(event.target as Node)) dismiss();
+    };
+    const keydown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        dismiss();
+        if (previous instanceof HTMLElement) previous.focus({ preventScroll: true });
+      } else if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+        event.preventDefault();
+        const items = Array.from(node.querySelectorAll<HTMLButtonElement>("button:enabled"));
+        const index = items.indexOf(document.activeElement as HTMLButtonElement);
+        items[(index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length]?.focus();
+      }
+    };
+    const listeners = new AbortController();
+    const { signal } = listeners;
+    window.addEventListener("pointerdown", outside, { capture: true, signal });
+    window.addEventListener("focusin", outside, { signal });
+    window.addEventListener("scroll", dismiss, { capture: true, signal });
+    window.addEventListener("resize", dismiss, { signal });
+    window.addEventListener("blur", dismiss, { signal });
+    node.addEventListener("keydown", keydown, { signal });
+    return { destroy: () => listeners.abort() };
+  }
 </script>
 
 <div
@@ -34,13 +73,17 @@
   role="menu"
   tabindex="-1"
   aria-label={`Actions for ${workId}`}
-  style={positioned ? `left: ${left}px; top: ${top}px;` : undefined}
-  onclick={(event) => event.stopPropagation()}
-  onkeydown={(event) => {
-    if (event.key === "Escape") onClose?.();
-  }}
+  use:placeMenu
 >
-  {#if downloadStatus !== "downloaded"}
+  {#if onOpenDetails}
+    <button type="button" role="menuitem" onclick={onOpenDetails}>Work details</button>
+  {/if}
+  {#if onToggleHidden}
+    <button type="button" role="menuitem" disabled={busy} onclick={onToggleHidden}>
+      {hiddenOnly ? "Unhide work" : "Hide work"}
+    </button>
+  {/if}
+  {#if downloadStatus && downloadStatus !== "downloaded"}
     <button type="button" role="menuitem" disabled={busy} onclick={onDownloadArchives}>
       Download Archives Only
     </button>
@@ -53,7 +96,7 @@
       Re-download
     </button>
   {/if}
-  {#if downloadStatus !== "notDownloaded"}
+  {#if downloadStatus && downloadStatus !== "notDownloaded"}
     <button
       class="danger"
       type="button"
@@ -69,7 +112,8 @@
 <style>
   .action-menu {
     display: grid;
-    width: 220px;
+    width: min(192px, calc(100vw - 12px));
+    box-sizing: border-box;
     gap: 4px;
     padding: 6px;
     border: 1px solid var(--border-strong);

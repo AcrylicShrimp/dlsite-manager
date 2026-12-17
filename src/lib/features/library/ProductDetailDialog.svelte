@@ -22,6 +22,9 @@
   import WorkBadges from "$lib/components/workspace/WorkBadges.svelte";
   let {
     detail,
+    hiddenOnly = false,
+    savingVisibility = false,
+    onToggleHidden,
     activeJob = null,
     customTagInput = $bindable(""),
     onClose,
@@ -40,6 +43,9 @@
     downloadDisabled = false,
   }: {
     detail: ProductDetail | null;
+    hiddenOnly?: boolean;
+    savingVisibility?: boolean;
+    onToggleHidden?: (workId: string) => void;
     activeJob?: JobSnapshot | null;
     customTagInput?: string;
     onClose?: () => void;
@@ -136,6 +142,13 @@
               onclick={() => detail && onOpenDlsite?.(detail.workId)}
               >Open on DLsite ↗</Button
             >
+            {#if onToggleHidden}
+              <Button
+                variant="text"
+                disabled={savingVisibility}
+                onclick={() => detail && onToggleHidden?.(detail.workId)}
+              >{hiddenOnly ? "Unhide work" : "Hide work"}</Button>
+            {/if}
           </div>
         </div>
       </header>

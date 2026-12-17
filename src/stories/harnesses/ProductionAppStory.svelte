@@ -34,6 +34,7 @@
         title: batch ? `${p.title} · Collection ${batch + 1}` : p.title,
       })),
     ).flat();
+    const hiddenIds = new Set<string>();
     let accounts = fixture.accounts.map((a) => ({ ...a }));
     let jobs = fixture.jobs.map((j) => ({
       ...j,
@@ -160,14 +161,15 @@
           command === "list_product_filter_facets"
         ) {
           const request = args.request as ProductListRequest;
+          const scoped = products.filter((p) => hiddenIds.has(p.workId) === request.hiddenOnly);
           if (command === "list_product_filter_facets")
             return facetsFor(
-              products.map(project),
+              scoped.map(project),
               request.search ?? "",
               filters(request),
             );
           const matched = queryProducts(
-            products.map(project),
+            scoped.map(project),
             request.search ?? "",
             filters(request),
           );
@@ -185,6 +187,12 @@
           );
           if (!product) throw new Error("Work not found");
           return makeDetail(project(product));
+        }
+        if (command === "set_product_hidden") {
+          const id = args.workId as string;
+          if (args.hidden) hiddenIds.add(id);
+          else hiddenIds.delete(id);
+          return;
         }
         if (command === "set_product_custom_tags") {
           const request = args.request as { workId: string; tags: string[] };

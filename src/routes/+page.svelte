@@ -113,6 +113,8 @@
   let productPageIndex = $state(0);
   let bulkDownloadPlanning = $state(false);
   let productSearch = $state("");
+  let hiddenOnly = $state(false);
+  let savingVisibility = $state(false);
   let selectedAccountIds = $state<string[]>([]);
   let selectedProductTypes = $state<string[]>([]);
   let selectedAgeCategories = $state<string[]>([]);
@@ -547,6 +549,7 @@
 
   function productListRequest(): commands.ProductListRequest {
     return {
+      hiddenOnly,
       search: valueOrNull(productSearch),
       accountIds: selectedAccountIds,
       typeGroups: selectedProductTypes,
@@ -633,6 +636,7 @@
 
   function productBulkRequest(): commands.BulkWorkDownloadRequest {
     return {
+      hiddenOnly,
       search: valueOrNull(productSearch),
       accountIds: selectedAccountIds,
       typeGroups: selectedProductTypes,
@@ -759,6 +763,7 @@
   }
 
   async function resetLibraryFilters() {
+    setVisibilityScope(false);
     productSearch = "";
     selectedAccountIds = [];
     selectedProductTypes = [];
@@ -913,8 +918,46 @@
     }
   }
 
+  function setVisibilityScope(hidden: boolean) {
+    if (hiddenOnly === hidden) return;
+    // A failed refresh must not leave cards from the opposite scope on screen.
+    closeProductDetail();
+    products = [];
+    totalProducts = 0;
+    productFilterFacets = { makers: [], customTags: [] };
+    hiddenOnly = hidden;
+  }
+
   async function searchProducts() {
+    if (/^is:hidden(?:\s|$)/i.test(productSearch.trim())) {
+      setVisibilityScope(true);
+      productSearch = productSearch.trim().slice("is:hidden".length).trim();
+    }
     await loadProducts({ resetPage: true });
+  }
+
+  async function changeVisibilityScope(hidden: boolean) {
+    setVisibilityScope(hidden);
+    await loadProducts({ resetPage: true });
+  }
+
+  async function toggleProductHidden(workId: string) {
+    if (savingVisibility) return;
+    const hidden = !hiddenOnly;
+    savingVisibility = true;
+    try {
+      await commands.setProductHidden(workId, hidden);
+      if (productDetail?.workId === workId || productDetailLoadingWorkId === workId) {
+        closeProductDetail();
+      }
+      products = products.filter((product) => product.workId !== workId);
+      notifySuccess(hidden ? "Work hidden. Find it in Hidden." : "Work restored to the library.");
+      await loadProducts({ clampInvalidPage: true });
+    } catch (error) {
+      notifyError(errorMessage(error));
+    } finally {
+      savingVisibility = false;
+    }
   }
 
   async function copyWorkId(workId: string) {
@@ -1071,6 +1114,7 @@
   }
 
   async function startBulkWorkDownload() {
+    if (hiddenOnly) return;
     bulkDownloadPlanning = true;
 
     try {
@@ -1591,6 +1635,10 @@
       {products}
       loading={productsLoading}
       bind:search={productSearch}
+      {hiddenOnly}
+      {savingVisibility}
+      onChangeVisibilityScope={changeVisibilityScope}
+      onToggleHidden={toggleProductHidden}
       filtersOpen={libraryFiltersOpen}
       {accounts}
       facets={productFilterFacets}
@@ -1726,6 +1774,9 @@
   />
   <ProductDetailDialog
     detail={productDetail}
+    {hiddenOnly}
+    {savingVisibility}
+    onToggleHidden={toggleProductHidden}
     activeJob={productDetail
       ? activeWorkDownloadJob(productDetail.workId)
       : null}

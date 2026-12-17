@@ -1554,3 +1554,12 @@
   from the previous schema, resync and reopen with two owners, local files,
   search, counts, facets, bulk reselection and IPC scope. cargo fmt --all and
   git diff --check passed. See docs/designs/2026-12-18.00-hidden-works.md.
+- Added right-click and detail actions, Visible/Hidden views and is:hidden
+  search with normal filters and page clamping. Bulk Download stays disabled
+  in Hidden. Updated the production Storybook fixture, README and QA script.
+- pnpm check, pnpm test (19 passed), pnpm build, strict all-target Clippy,
+  git diff --check and scripts/qa-hidden-works.cjs passed in Chromium and
+  WebKit including a failed write and retry. A temporary macOS native test
+  used the built frontend, real IPC and a unique synthetic SQLite profile
+  across three launches to verify hide, persistence and restore. The normal
+  app configuration is restored. No live account or user database was used.

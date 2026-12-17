@@ -32,6 +32,10 @@ All three platforms are listed in the updater manifest, so in-app updates work o
 
 The Library page is the main workspace. Use it to browse synced purchases and local-only works, search or filter the collection, open product details, copy useful fields, add custom tags, open DLsite product pages, download works, or open downloaded folders.
 
+Right-click a work and choose **Hide work**, or use the same action in **Work details**. Hidden works stay out of the default library, ordinary searches and bulk downloads. Switch to **Hidden** or search for `is:hidden` to find them. Add a title or work ID after the operator to narrow the results. Choose **Unhide work** to restore a work.
+
+Hiding applies to every owner of that work on this device. It survives sync and leaves files, custom tags and active jobs alone.
+
 ### Product Details
 
 ![Product detail panel](docs/assets/readme/product-detail.png)

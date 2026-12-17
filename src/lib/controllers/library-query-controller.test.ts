@@ -10,7 +10,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 function query(overrides: Partial<ProductListRequest> = {}): ProductListRequest {
-  return { search: null, accountIds: [], typeGroups: [], ageCategories: [], sourceGroups: [], makerKeys: [], customTagNames: [], excludedCustomTagNames: [], sort: "latestPurchaseDesc", limit: 100, offset: 0, ...overrides };
+  return { hiddenOnly: false, search: null, accountIds: [], typeGroups: [], ageCategories: [], sourceGroups: [], makerKeys: [], customTagNames: [], excludedCustomTagNames: [], sort: "latestPurchaseDesc", limit: 100, offset: 0, ...overrides };
 }
 const page = (totalCount: number): ProductListPage => ({ products: [], totalCount });
 function fixture() {

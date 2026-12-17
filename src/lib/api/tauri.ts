@@ -26,6 +26,7 @@ export type SaveAccountRequest = {
 };
 
 export type ProductListRequest = {
+  hiddenOnly: boolean;
   search: string | null;
   accountIds: string[];
   typeGroups: string[];
@@ -105,6 +106,10 @@ export function listProductFilterFacets(request: ProductListRequest) {
 
 export function getProductDetail(workId: string) {
   return invoke<ProductDetail>("get_product_detail", { request: { workId } });
+}
+
+export function setProductHidden(workId: string, hidden: boolean) {
+  return invoke<void>("set_product_hidden", { workId, hidden });
 }
 
 export function setProductCustomTags(workId: string, tags: string[]) {

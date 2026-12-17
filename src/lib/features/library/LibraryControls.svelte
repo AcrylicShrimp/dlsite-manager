@@ -8,6 +8,7 @@
   let {
     search = $bindable(""),
     filtersOpen = false,
+    hiddenOnly = false,
     searchDisabled = false,
     reloadDisabled = false,
     syncDisabled = false,
@@ -22,6 +23,7 @@
   }: {
     search?: string;
     filtersOpen?: boolean;
+    hiddenOnly?: boolean;
     searchDisabled?: boolean;
     reloadDisabled?: boolean;
     syncDisabled?: boolean;
@@ -56,7 +58,7 @@
             <SearchField
               bind:value={search}
               label="Search library"
-              placeholder="Search your collection…"
+              placeholder={hiddenOnly ? "Search hidden works…" : "Search your collection…"}
               clearable
               disabled={searchDisabled}
               onClear={onSearch}
@@ -71,7 +73,11 @@
           <Button variant="text" onclick={onReset}>Reset filters</Button>
         </form>
         {#snippet actions()}
-          <Button disabled={bulkDisabled} onclick={onBulkDownload}>
+          <Button
+            disabled={hiddenOnly || bulkDisabled}
+            title={hiddenOnly ? "Hidden works are excluded from bulk downloads" : undefined}
+            onclick={onBulkDownload}
+          >
             <Icon name="downloads" />{bulkLabel}</Button
           >
         {/snippet}

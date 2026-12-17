@@ -28,6 +28,7 @@ const allowedCommands = new Set([
   "get_product_detail",
   "save_product_cover",
   "set_product_custom_tags",
+  "set_product_hidden",
   "start_account_sync",
   "start_work_download",
   "preview_bulk_work_download",

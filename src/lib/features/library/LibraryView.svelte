@@ -13,6 +13,10 @@
   let {
     products = [],
     loading = false,
+    hiddenOnly = false,
+    savingVisibility = false,
+    onChangeVisibilityScope,
+    onToggleHidden,
     search = $bindable(""),
     filtersOpen = false,
     accounts = [],
@@ -59,6 +63,10 @@
   }: {
     products?: Product[];
     loading?: boolean;
+    hiddenOnly?: boolean;
+    savingVisibility?: boolean;
+    onChangeVisibilityScope?: (hidden: boolean) => void;
+    onToggleHidden?: (workId: string) => void;
     search?: string;
     filtersOpen?: boolean;
     accounts?: Account[];
@@ -117,6 +125,7 @@
 
 <section class="product-area" aria-label="Library">
   <LibraryControls
+    {hiddenOnly}
     bind:search
     {filtersOpen}
     searchDisabled={loading}
@@ -170,7 +179,21 @@
   {/if}
 
   <div bind:this={results} class="list-header" tabindex="-1">
-    <span>{rangeLabel}</span>
+    <div class="scope">
+      {#if onChangeVisibilityScope}
+        <div class="switch" role="group" aria-label="Work visibility">
+          {#each [false, true] as hidden}
+            <button
+              type="button"
+              aria-pressed={hiddenOnly === hidden}
+              disabled={savingVisibility}
+              onclick={() => onChangeVisibilityScope?.(hidden)}
+            >{hidden ? "Hidden" : "Visible"}</button>
+          {/each}
+        </div>
+      {/if}
+      <span>{rangeLabel}</span>
+    </div>
     <div
       class="pagination-controls"
       role="navigation"
@@ -201,12 +224,15 @@
   {#if loading}
     <div class="empty-state">Loading</div>
   {:else if products.length === 0}
-    <div class="empty-state">No products</div>
+    <div class="empty-state">{hiddenOnly ? "No hidden works found" : "No products"}</div>
   {:else}
     <div class="product-table" aria-label="Cached products">
       {#each products as product (product.workId)}
         <ProductCard
           {product}
+          {hiddenOnly}
+          {onToggleHidden}
+          {savingVisibility}
           activeJob={getActiveJob(product)}
           detailLoading={detailLoadingWorkId === product.workId}
           {onOpenDetails}
@@ -233,6 +259,33 @@
     color: var(--muted);
     font-size: 12px;
     outline: none;
+  }
+  .scope, .switch {
+    display: flex;
+    align-items: center;
+  }
+  .scope { gap: 12px; flex-wrap: wrap; }
+  .switch {
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 2px;
+    background: var(--field);
+  }
+  .switch button {
+    min-height: 28px;
+    border: 0;
+    border-radius: 5px;
+    padding: 0 12px;
+    background: transparent;
+    color: var(--muted);
+    font: inherit;
+    cursor: pointer;
+  }
+  .switch button:hover { color: var(--text); }
+  .switch button[aria-pressed="true"] {
+    background: var(--accent-muted);
+    color: var(--accent);
+    font-weight: 600;
   }
   .pagination-controls {
     display: flex;
