@@ -1585,3 +1585,32 @@
   notes, with separate 4.0.1 instructions. Verified the Latest release body
   matches docs/releases/4.1.0.md, the warning is the first H2, asset IDs are
   unchanged and git diff --check passes. Documentation only.
+
+## 2026-12-31 — Issue #54 HTTP transport resilience and diagnostics
+
+- Investigated issue #54 (`isConnect: true`, `isTimeout: true`, ~21.4s on
+  `GET https://play.dlsite.com/api/v4/content/count?last=0` during
+  `save_account` while browser and WebView login succeeded). Audited
+  `DlsiteClient` (`reqwest 0.13.5` with `rustls`/`aws-lc-rs`, `http2`,
+  `system-proxy`, `GaiResolver`, no explicit `connect_timeout`, no `socks`
+  feature) and `hyper-util` proxy/connect handling.
+- Enabled `reqwest`'s zero-dependency `socks` feature in `crates/dm-api` and
+  `crates/dm-library` (no `Cargo.lock` change), added a 12s `connect_timeout`
+  and a single 500ms-backoff retry on cloneable connect failures in
+  `crates/dm-api/src/client.rs` (keeping worst-case two attempts within
+  `web_login.rs`'s 30s timeout and allowing faster multi-IP failover), and
+  added `request_os_error_code` / `request_error_causes` in
+  `crates/dm-api/src/error.rs`.
+- Updated `dm-library` `DmApiError::Request` support messages to sanitize the
+  URL with `safe_url_for_log` and append the bounded underlying error cause
+  chain, and recorded `isDns` and `osCode` in transport diagnostics and
+  `support_details`. Fixed `dm-audit/src/privacy.rs` so `apiErrorKind:
+  "request"` is preserved instead of mapped to `"unclassified"`, allowed
+  `isDns`, and added presence-only proxy env keys (`HTTP_PROXY`/`HTTPS_PROXY`/
+  `ALL_PROXY`/`NO_PROXY` and lowercase variants, no values recorded) to
+  `dm-audit/src/environment.rs`. Added 3 targeted unit tests across `dm-api`,
+  `dm-library`, and `dm-audit`.
+- Validation: `cargo fmt --all --check`, `cargo test --locked --workspace`
+  (223 passed, 0 failed), `cargo clippy --locked --workspace --all-targets --
+  -D warnings`, and `git diff --check` passed. Native Windows proxy/firewall
+  reproduction remains unperformed; awaiting reporter environment details.

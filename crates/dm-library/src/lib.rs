@@ -293,7 +293,7 @@ fn dm_api_error_support_message(error: &DmApiError) -> String {
             format!("DLsite works batch limit exceeded; detected limit: {limit}")
         }
         DmApiError::CookieStore(error) => format!("DLsite cookie store error: {error}"),
-        DmApiError::Request(error) => format!("DLsite HTTP request failed: {error}"),
+        DmApiError::Request(error) => format_reqwest_support_message(error),
         DmApiError::Url(error) => format!("DLsite URL parse failed: {error}"),
         DmApiError::Json(error) => format!("DLsite JSON operation failed: {error}"),
     }
@@ -413,10 +413,18 @@ fn dm_api_error_support_details(error: &DmApiError) -> Value {
             let mut details = Map::new();
             details.insert("failureKind".to_owned(), json!("api"));
             details.insert("apiErrorKind".to_owned(), json!("request"));
-            details.insert("source".to_owned(), json!(error.to_string()));
+            details.insert(
+                "source".to_owned(),
+                json!(format_reqwest_support_message(error)),
+            );
             details.insert("isTimeout".to_owned(), json!(error.is_timeout()));
             details.insert("isConnect".to_owned(), json!(error.is_connect()));
+            details.insert("isDns".to_owned(), json!(error.is_dns()));
             details.insert("isStatus".to_owned(), json!(error.is_status()));
+
+            if let Some(os_code) = dm_api::request_os_error_code(error) {
+                details.insert("osCode".to_owned(), json!(os_code));
+            }
 
             if let Some(status) = error.status() {
                 details.insert("httpStatus".to_owned(), json!(status.as_u16()));
@@ -538,6 +546,23 @@ fn value_object(value: Value) -> Map<String, Value> {
             map.insert("detail".to_owned(), other);
             map
         }
+    }
+}
+
+fn format_reqwest_support_message(error: &reqwest::Error) -> String {
+    let mut base = error.to_string();
+    if let Some(url) = error.url() {
+        let raw = url.as_str();
+        let safe = safe_url_for_log(raw);
+        if raw != safe {
+            base = base.replace(raw, &safe);
+        }
+    }
+    let causes = dm_api::request_error_causes(error);
+    if causes.is_empty() {
+        format!("DLsite HTTP request failed: {base}")
+    } else {
+        format!("DLsite HTTP request failed: {base}: {}", causes.join(": "))
     }
 }
 
@@ -3264,6 +3289,40 @@ mod tests {
         assert_eq!(details["failureKind"], "api");
         assert_eq!(details["downloadErrorKind"], "api");
         assert_eq!(details["apiErrorKind"], "not_authorized");
+    }
+
+    #[tokio::test]
+    async fn support_message_and_details_surface_reqwest_transport_cause_safely() {
+        let port = {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.local_addr().unwrap().port()
+        };
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let req_err = client
+            .get(format!(
+                "http://127.0.0.1:{port}/api/v4/content/count?token=secret-value"
+            ))
+            .send()
+            .await
+            .unwrap_err();
+        let base_only = format!("DLsite HTTP request failed: {req_err}");
+        let error = LibraryError::Api(DmApiError::Request(req_err));
+
+        let message = error.support_message();
+        let details = error.support_details();
+
+        assert!(message.starts_with("DLsite HTTP request failed: "));
+        assert!(message.len() > base_only.len() - "?token=secret-value".len());
+        assert!(!message.contains("secret-value"));
+        assert!(
+            message.contains("tcp connect error") || message.contains("Connect"),
+            "unexpected message: {message}"
+        );
+        assert_eq!(details["failureKind"], "api");
+        assert_eq!(details["apiErrorKind"], "request");
+        assert_eq!(details["isConnect"], true);
+        assert_eq!(details["isDns"], false);
+        assert!(details["osCode"].is_i64());
     }
 
     #[test]

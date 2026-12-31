@@ -65,3 +65,34 @@ pub enum DmApiError {
     #[error("JSON operation failed")]
     Json(#[from] serde_json::Error),
 }
+
+pub fn request_os_error_code(error: &reqwest::Error) -> Option<i32> {
+    let mut current: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
+    for _ in 0..8 {
+        let err = current?;
+        if let Some(io_err) = err.downcast_ref::<std::io::Error>() {
+            if let Some(code) = io_err.raw_os_error() {
+                return Some(code);
+            }
+        }
+        current = err.source();
+    }
+    None
+}
+
+pub fn request_error_causes(error: &reqwest::Error) -> Vec<String> {
+    let mut causes = Vec::new();
+    let mut current: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
+    for _ in 0..8 {
+        let Some(err) = current else {
+            break;
+        };
+        let text = err.to_string();
+        let trimmed = text.trim();
+        if !trimmed.is_empty() && causes.last().map(String::as_str) != Some(trimmed) {
+            causes.push(trimmed.to_owned());
+        }
+        current = err.source();
+    }
+    causes
+}

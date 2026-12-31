@@ -332,3 +332,37 @@ fn export_rejects_a_symlinked_store_root_and_keeps_ring_evidence() {
     assert_eq!(manifest["diskUnavailable"], true);
     assert_eq!(fs::read_dir(outside.path()).unwrap().count(), 0);
 }
+
+#[test]
+fn request_error_fields_and_proxy_env_presence_are_preserved_without_leaking_values() {
+    let dir = tempfile::tempdir().unwrap();
+    let logger = AuditLogger::new(dir.path()).unwrap();
+    let secret = "PRIVATE-PROXY-PASS-999";
+    let env = logger.environment(&BTreeMap::from([(
+        "HTTPS_PROXY".into(),
+        OsString::from(format!("http://user:{secret}@proxy.internal:8080")),
+    )]));
+    assert_eq!(env.variables["HTTPS_PROXY"]["state"], "present");
+    assert_eq!(env.variables["HTTPS_PROXY"]["detail"], json!({}));
+    assert_eq!(env.variables["HTTP_PROXY"]["state"], "unset");
+
+    logger.startup_metadata("4.1.0", None, Path::new("/app"), Path::new("/"), env);
+    logger.record_now(AuditEvent::failed("save_account", "").with_details(json!({
+        "failureKind": "api",
+        "apiErrorKind": "request",
+        "isConnect": true,
+        "isTimeout": true,
+        "isDns": false,
+        "osCode": 10060,
+    })));
+    assert!(logger.flush(Duration::from_secs(2)));
+    let contents = archive(&logger, &dir.path().join("support.zip"));
+    for data in contents.values() {
+        assert!(!data.contains(secret), "{data}");
+        assert!(!data.contains("proxy.internal"), "{data}");
+    }
+    let recorded = events(&contents["events.jsonl"]);
+    assert_eq!(recorded[0].details["apiErrorKind"], "request");
+    assert_eq!(recorded[0].details["isDns"], false);
+    assert_eq!(recorded[0].details["osCode"], 10060);
+}

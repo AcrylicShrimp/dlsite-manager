@@ -5,5 +5,5 @@ pub mod raw;
 pub mod web_session;
 
 pub use client::{DlsiteClient, DlsiteClientConfig, DownloadProbe, DownloadStream};
-pub use error::{DmApiError, Result};
+pub use error::{request_error_causes, request_os_error_code, DmApiError, Result};
 pub use model::*;

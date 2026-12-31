@@ -28,6 +28,14 @@ pub const ENVIRONMENT_KEYS: &[&str] = &[
     "LC_ALL",
     "LC_CTYPE",
     "RUST_LOG",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "ALL_PROXY",
+    "NO_PROXY",
+    "http_proxy",
+    "https_proxy",
+    "all_proxy",
+    "no_proxy",
     "PATHEXT",
     "SystemRoot",
     "WINDIR",
@@ -53,7 +61,9 @@ impl AuditLogger {
                     Some(s) if s.len() > 8192 => json!({"state":"truncated","bytes":s.len()}),
                     Some(s) => {
                         let detail = match name {
-                            "RUST_LOG" => json!({}),
+                            "RUST_LOG" | "HTTP_PROXY" | "HTTPS_PROXY" | "ALL_PROXY"
+                            | "NO_PROXY" | "http_proxy" | "https_proxy" | "all_proxy"
+                            | "no_proxy" => json!({}),
                             "DBUS_SESSION_BUS_ADDRESS" => {
                                 json!({"transport":if s.starts_with("unix:"){"unix"}else if s.starts_with("tcp:"){"tcp"}else{"unknown"}})
                             }

@@ -16,7 +16,7 @@ use reqwest::{
 use reqwest_cookie_store::CookieStoreMutex;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
-use std::{collections::BTreeMap, io::BufWriter, sync::Arc};
+use std::{collections::BTreeMap, io::BufWriter, sync::Arc, time::Duration};
 use tokio::sync::Mutex;
 use url::Url;
 
@@ -28,6 +28,9 @@ const PUBLIC_PRODUCT_URL: &str = "https://www.dlsite.com/home/api/=/product.json
 const HOME_SERIAL_URL: &str = "https://www.dlsite.com/home/serial/=/product_id/";
 const MAX_DOWNLOAD_REDIRECTS: usize = 8;
 const DOWNLOAD_PAGE_BODY_LIMIT: usize = 512 * 1024;
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(12);
+const CONNECT_RETRY_DELAY: Duration = Duration::from_millis(500);
+const MAX_CONNECT_ATTEMPTS: u64 = 2;
 
 // A narrow HTTP boundary: never emit URLs, headers, bodies, or error strings.
 trait DiagnosticRequest {
@@ -35,22 +38,67 @@ trait DiagnosticRequest {
 }
 impl DiagnosticRequest for reqwest::RequestBuilder {
     async fn diagnostic_send(self) -> std::result::Result<Response, reqwest::Error> {
-        let started = std::time::Instant::now();
-        let (client, request) = self.build_split();
-        let request = request?;
-        let role = endpoint_role(request.url());
-        tracing::info!(target:"dm_diagnostic", phase="network", kind=role, "HTTP request started");
-        let result = client.execute(request).await;
-        let duration = started.elapsed().as_millis().min(u64::MAX as u128) as u64;
-        match &result {
-            Ok(response) => {
-                tracing::info!(target:"dm_diagnostic", phase="network", kind=role, httpStatus=u64::from(response.status().as_u16()),durationMs=duration,"HTTP response received");
-            }
-            Err(error) => {
-                tracing::error!(target:"dm_diagnostic", phase="network",kind=role,durationMs=duration,isTimeout=error.is_timeout(),isConnect=error.is_connect(),failureKind="transport","HTTP transport failed");
+        let mut next = Some(self);
+        for attempt in 1..=MAX_CONNECT_ATTEMPTS {
+            let current = next.take().expect("attempt always has a request builder");
+            let retry_builder = if attempt < MAX_CONNECT_ATTEMPTS {
+                current.try_clone()
+            } else {
+                None
+            };
+            let started = std::time::Instant::now();
+            let (client, request) = current.build_split();
+            let request = request?;
+            let role = endpoint_role(request.url());
+            tracing::info!(
+                target: "dm_diagnostic",
+                phase = "network",
+                kind = role,
+                attempt = attempt,
+                "HTTP request started"
+            );
+            let result = client.execute(request).await;
+            let duration = started.elapsed().as_millis().min(u64::MAX as u128) as u64;
+            match result {
+                Ok(response) => {
+                    tracing::info!(
+                        target: "dm_diagnostic",
+                        phase = "network",
+                        kind = role,
+                        attempt = attempt,
+                        httpStatus = u64::from(response.status().as_u16()),
+                        durationMs = duration,
+                        "HTTP response received"
+                    );
+                    return Ok(response);
+                }
+                Err(error) => {
+                    let os_code = crate::error::request_os_error_code(&error);
+                    tracing::error!(
+                        target: "dm_diagnostic",
+                        phase = "network",
+                        kind = role,
+                        attempt = attempt,
+                        durationMs = duration,
+                        isTimeout = error.is_timeout(),
+                        isConnect = error.is_connect(),
+                        isDns = error.is_dns(),
+                        osCode = os_code,
+                        failureKind = "transport",
+                        "HTTP transport failed"
+                    );
+                    if error.is_connect() {
+                        if let Some(retry) = retry_builder {
+                            next = Some(retry);
+                            tokio::time::sleep(CONNECT_RETRY_DELAY).await;
+                            continue;
+                        }
+                    }
+                    return Err(error);
+                }
             }
         }
-        result
+        unreachable!("loop returns on final attempt")
     }
 }
 fn endpoint_role(url: &Url) -> &'static str {
@@ -90,6 +138,7 @@ impl DlsiteClient {
         let cookie_store = Arc::new(CookieStoreMutex::new(CookieStore::default()));
         let http = Client::builder()
             .cookie_provider(cookie_store.clone())
+            .connect_timeout(CONNECT_TIMEOUT)
             .redirect(Policy::none())
             .user_agent(config.user_agent)
             .build()?;
@@ -1169,5 +1218,29 @@ mod tests {
             other.export_session().unwrap().cookies_json,
             snapshot.cookies_json
         );
+    }
+
+    #[tokio::test]
+    async fn diagnostic_send_retries_connect_error_and_extracts_causes_and_os_code() {
+        let port = {
+            let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+            listener.local_addr().unwrap().port()
+        };
+        let http = Client::builder()
+            .no_proxy()
+            .connect_timeout(Duration::from_secs(2))
+            .build()
+            .unwrap();
+        let started = std::time::Instant::now();
+        let err = http
+            .get(format!("http://127.0.0.1:{port}/api/v4/content/count"))
+            .diagnostic_send()
+            .await
+            .unwrap_err();
+
+        assert!(err.is_connect());
+        assert!(started.elapsed() >= CONNECT_RETRY_DELAY);
+        assert!(crate::request_os_error_code(&err).is_some());
+        assert!(!crate::request_error_causes(&err).is_empty());
     }
 }
