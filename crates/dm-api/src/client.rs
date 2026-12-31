@@ -138,6 +138,7 @@ impl DlsiteClient {
         let cookie_store = Arc::new(CookieStoreMutex::new(CookieStore::default()));
         let http = Client::builder()
             .cookie_provider(cookie_store.clone())
+            .dns_resolver(crate::dns::doh_resolver())
             .connect_timeout(CONNECT_TIMEOUT)
             .redirect(Policy::none())
             .user_agent(config.user_agent)

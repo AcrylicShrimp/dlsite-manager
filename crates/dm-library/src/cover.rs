@@ -30,6 +30,7 @@ impl CoverImage {
 pub async fn fetch_cover(url: &str) -> Result<CoverImage, CoverError> {
     let client = reqwest::Client::builder()
         .https_only(true)
+        .dns_resolver(dm_api::doh_resolver())
         .timeout(Duration::from_secs(30))
         .build()?;
     let mut response = client.get(url).send().await?.error_for_status()?;
