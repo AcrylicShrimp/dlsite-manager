@@ -1,4 +1,4 @@
-import { DEFAULT_LANGUAGE_PRIORITY } from "$lib/model/constants";
+import { DEFAULT_LANGUAGE_PRIORITY } from "#lib/model/constants";
 
 export function sameLanguagePriority(
   a: readonly string[],

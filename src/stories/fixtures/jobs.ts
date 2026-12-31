@@ -1,4 +1,4 @@
-import type { JobSnapshot } from "$lib/model/types";
+import type { JobSnapshot } from "#lib/model/types";
 
 const createdAt = "2026-08-12T05:12:00Z";
 

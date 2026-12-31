@@ -12,7 +12,7 @@ import type {
   ProductFilterFacets,
   ProductListPage,
   StartJobResponse,
-} from "$lib/model/types";
+} from "#lib/model/types";
 
 export type SaveSettingsRequest = {
   libraryRoot: string | null;

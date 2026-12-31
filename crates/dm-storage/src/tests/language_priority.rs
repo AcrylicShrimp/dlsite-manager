@@ -71,8 +71,8 @@ async fn patch_preserves_omitted_priority_and_repairs_invalid_stored_value_atomi
 }
 
 #[tokio::test]
-async fn priority_changes_display_sort_and_facets_without_changing_search_or_maker_identity(
-) -> Result<()> {
+async fn priority_changes_display_sort_and_facets_without_changing_search_or_maker_identity()
+-> Result<()> {
     let storage = migrated_storage().await?;
     storage
         .save_account(&account("account-a", "Account A"))

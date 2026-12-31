@@ -1,9 +1,9 @@
 <script lang="ts">
-  import PageHeader from "$lib/components/workspace/PageHeader.svelte";
-  import PageToolbar from "$lib/components/workspace/PageToolbar.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
-  import SearchField from "$lib/components/workspace/SearchField.svelte";
+  import PageHeader from "#lib/components/workspace/PageHeader.svelte";
+  import PageToolbar from "#lib/components/workspace/PageToolbar.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
+  import SearchField from "#lib/components/workspace/SearchField.svelte";
 
   let {
     search = $bindable(""),

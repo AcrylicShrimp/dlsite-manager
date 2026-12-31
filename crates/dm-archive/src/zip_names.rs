@@ -1,5 +1,12 @@
 use std::{fs::File, path::Path};
-use zip::{read::HasZipMetadata, result::ZipResult, ZipArchive};
+use zip::{ZipArchive, result::ZipResult};
+
+/// PKWARE ZIP general purpose bit 11 (Language Encoding Flag / EFS): filenames are UTF-8.
+const ZIP_UTF8_FLAG: u16 = 1 << 11;
+
+pub(crate) fn is_utf8_flagged(flags: u16) -> bool {
+    flags & ZIP_UTF8_FLAG != 0
+}
 
 #[derive(Debug, PartialEq, Eq)]
 pub enum ZipNameVerdict {
@@ -68,7 +75,7 @@ pub(crate) fn scan(archive: &mut ZipArchive<File>) -> ZipResult<ZipNameReport> {
     let mut evidence = ZipNameReport::default();
     for i in 0..archive.len() {
         let entry = archive.by_index_raw(i)?;
-        evidence.observe(entry.name_raw(), entry.get_metadata().is_utf8);
+        evidence.observe(entry.name_raw(), is_utf8_flagged(entry.flags().as_u16()));
     }
     Ok(evidence)
 }

@@ -1,4 +1,4 @@
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::{collections::HashMap, path::Path};
 use uuid::Uuid;
 
@@ -106,10 +106,9 @@ impl Privacy {
                     | "status"
                     | "kind"
                     | "errorCode"
-            ) {
-                if let Some(s) = value.as_str() {
-                    result.insert(key.clone(), json!(known_code(s)));
-                }
+            ) && let Some(s) = value.as_str()
+            {
+                result.insert(key.clone(), json!(known_code(s)));
             }
         }
         Value::Object(result)

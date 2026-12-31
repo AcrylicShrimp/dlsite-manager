@@ -12,5 +12,51 @@ members = [
 ]
 resolver = "3"
 
+[workspace.package]
+edition = "2024"
+license = "MIT"
+
+[workspace.dependencies]
+async-trait = "0.1"
+bytes = "1"
+chrono = "0.4"
+cookie_store = "0.22"
+dm-api = { path = "crates/dm-api" }
+dm-archive = { path = "crates/dm-archive" }
+dm-audit = { path = "crates/dm-audit" }
+dm-credentials = { path = "crates/dm-credentials" }
+dm-download = { path = "crates/dm-download" }
+dm-jobs = { path = "crates/dm-jobs" }
+dm-library = { path = "crates/dm-library" }
+dm-storage = { path = "crates/dm-storage" }
+dotenvy = "0.15"
+encoding_rs = "0.8"
+futures-core = "0.3"
+futures-util = "0.3"
+reqwest = "0.13"
+reqwest_cookie_store = "0.10"
+serde = "1"
+serde_json = "1"
+serde_path_to_error = "0.1"
+sqlx = { version = "0.9", default-features = false }
+tauri = "2"
+tauri-build = "2"
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-process = "2"
+tauri-plugin-updater = "2"
+tempfile = "3"
+thiserror = "2"
+tokio = "1"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+unrar-ng = "0.7"
+url = "2"
+uuid = "1"
+zip = { version = "9", default-features = false }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
 [workspace.lints.clippy]
 result_large_err = "allow"

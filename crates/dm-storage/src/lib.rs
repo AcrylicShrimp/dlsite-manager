@@ -1,13 +1,13 @@
 use serde::Deserialize;
 mod names;
+pub use names::{DEFAULT_LANGUAGE_PRIORITY, LanguagePriority};
 use names::{preferred_name, product_query, push_valid_name_map};
-pub use names::{LanguagePriority, DEFAULT_LANGUAGE_PRIORITY};
 mod finalization;
 pub use finalization::DownloadFinalization;
 use sqlx::{
+    QueryBuilder, Row, Sqlite, SqlitePool, Transaction,
     migrate::Migrator,
     sqlite::{SqliteConnectOptions, SqlitePoolOptions, SqliteQueryResult},
-    QueryBuilder, Row, Sqlite, SqlitePool, Transaction,
 };
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -2522,10 +2522,9 @@ fn product_credit_groups_from_raw_json(raw_json: &str) -> Vec<ProductCreditGroup
         if let Some((_kind, _label, names)) = groups
             .iter_mut()
             .find(|(group_kind, _, _)| *group_kind == kind)
+            && !names.iter().any(|existing| existing.as_str() == name)
         {
-            if !names.iter().any(|existing| existing.as_str() == name) {
-                names.push(name.to_owned());
-            }
+            names.push(name.to_owned());
         }
     }
 
@@ -2668,11 +2667,7 @@ struct RawWorkCreditTag {
 }
 
 fn bool_to_i64(value: bool) -> i64 {
-    if value {
-        1
-    } else {
-        0
-    }
+    if value { 1 } else { 0 }
 }
 
 fn i64_to_bool(value: i64, field: &'static str) -> Result<bool> {

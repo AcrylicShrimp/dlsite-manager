@@ -1,7 +1,7 @@
 <script lang="ts">
-  import Modal from "$lib/components/workspace/Modal.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import type { ConfirmationDialog } from "$lib/model/types";
+  import Modal from "#lib/components/workspace/Modal.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import type { ConfirmationDialog } from "#lib/model/types";
 
   let {
     dialog,

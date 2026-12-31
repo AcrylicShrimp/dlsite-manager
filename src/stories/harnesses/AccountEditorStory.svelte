@@ -1,5 +1,5 @@
 <script lang="ts">
-  import AccountEditor from "$lib/features/accounts/AccountEditor.svelte";
+  import AccountEditor from "#lib/features/accounts/AccountEditor.svelte";
 
   let {
     editorState = "new",

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import UiButton from "$lib/components/ui/Button.svelte";
+  import UiButton from "#lib/components/ui/Button.svelte";
 
   let {
     label = "Continue",

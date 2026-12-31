@@ -20,7 +20,7 @@ use dm_storage::{
     Storage, WorkDownloadState, WorkDownloadStatus,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::{Path, PathBuf},
@@ -3472,33 +3472,37 @@ fn bulk_download_output(
     output.insert("failedCount".to_owned(), json!(report.failed_count));
     output.insert(
         "succeededWorks".to_owned(),
-        json!(report
-            .succeeded_works
-            .iter()
-            .map(|success| {
-                json!({
-                    "workId": success.work_id.as_str(),
-                    "localPath": success.local_path.to_string_lossy().to_string(),
-                    "fileCount": success.file_count,
-                    "archiveExtracted": success.archive_extracted,
-                    "warnings": success.warnings,
+        json!(
+            report
+                .succeeded_works
+                .iter()
+                .map(|success| {
+                    json!({
+                        "workId": success.work_id.as_str(),
+                        "localPath": success.local_path.to_string_lossy().to_string(),
+                        "fileCount": success.file_count,
+                        "archiveExtracted": success.archive_extracted,
+                        "warnings": success.warnings,
+                    })
                 })
-            })
-            .collect::<Vec<_>>()),
+                .collect::<Vec<_>>()
+        ),
     );
     output.insert(
         "failedWorks".to_owned(),
-        json!(report
-            .failed_works
-            .iter()
-            .map(|failure| {
-                json!({
-                    "workId": failure.work_id.as_str(),
-                    "errorCode": failure.error_code.as_str(),
-                    "errorMessage": failure.error_message.as_str(),
+        json!(
+            report
+                .failed_works
+                .iter()
+                .map(|failure| {
+                    json!({
+                        "workId": failure.work_id.as_str(),
+                        "errorCode": failure.error_code.as_str(),
+                        "errorMessage": failure.error_message.as_str(),
+                    })
                 })
-            })
-            .collect::<Vec<_>>()),
+                .collect::<Vec<_>>()
+        ),
     );
 
     output
@@ -3575,19 +3579,19 @@ fn forward_job_events(
         loop {
             match receiver.recv().await {
                 Ok(event) => {
-                    if event.event_kind == JobEventKind::Finished {
-                        if let Some(reservation_id) = job_download_reservation_id(&event) {
-                            let released = download_reservations.release_owner(reservation_id);
+                    if event.event_kind == JobEventKind::Finished
+                        && let Some(reservation_id) = job_download_reservation_id(&event)
+                    {
+                        let released = download_reservations.release_owner(reservation_id);
 
-                            if released > 0 {
-                                tracing::debug!(
-                                    target: "dlsite_manager::downloads",
-                                    job_id = %event.job_id,
-                                    reservation_id,
-                                    released,
-                                    "released download reservations"
-                                );
-                            }
+                        if released > 0 {
+                            tracing::debug!(
+                                target: "dlsite_manager::downloads",
+                                job_id = %event.job_id,
+                                reservation_id,
+                                released,
+                                "released download reservations"
+                            );
                         }
                     }
 
@@ -3733,9 +3737,8 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app,event| {
-            if matches!(event,tauri::RunEvent::Exit) {
-                if let Some(audit)=app.try_state::<AuditLogger>() {audit.flush(Duration::from_secs(2));}
-            }
+            if matches!(event,tauri::RunEvent::Exit)
+                && let Some(audit)=app.try_state::<AuditLogger>() {audit.flush(Duration::from_secs(2));}
         });
 }
 
@@ -3747,11 +3750,13 @@ mod tests {
     fn settings_request_preserves_omitted_priority_and_rejects_invalid_supplied_codes() {
         let path_only: SaveSettingsRequest =
             serde_json::from_value(json!({ "libraryRoot": "/library" })).unwrap();
-        assert!(path_only
-            .into_app_settings_patch()
-            .unwrap()
-            .language_priority
-            .is_none());
+        assert!(
+            path_only
+                .into_app_settings_patch()
+                .unwrap()
+                .language_priority
+                .is_none()
+        );
         let supplied: SaveSettingsRequest =
             serde_json::from_value(json!({ "languagePriority": ["pt_BR", "ja_JP"] })).unwrap();
         assert_eq!(

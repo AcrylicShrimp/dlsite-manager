@@ -1,5 +1,5 @@
-import type { ProductListRequest } from "$lib/api/tauri";
-import type { ProductListPage, ProductFilterFacets } from "$lib/model/types";
+import type { ProductListRequest } from "#lib/api/tauri";
+import type { ProductListPage, ProductFilterFacets } from "#lib/model/types";
 
 export class RequestGeneration {
   private generation = 0;

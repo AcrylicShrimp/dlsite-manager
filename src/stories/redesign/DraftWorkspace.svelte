@@ -1,13 +1,13 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { valueOrNull } from "$lib/utils/format";
+  import { valueOrNull } from "#lib/utils/format";
   import type {
     Account,
     AuditEvent,
     JobSnapshot,
     Product,
     View,
-  } from "$lib/model/types";
+  } from "#lib/model/types";
   import {
     makeFixture,
     labels,
@@ -17,11 +17,11 @@
     jobDetail,
     type Scenario,
   } from "../fixtures/redesign";
-  import Icon from "$lib/components/workspace/Icon.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import AppMark from "$lib/components/workspace/AppMark.svelte";
-  import SearchField from "$lib/components/workspace/SearchField.svelte";
-  import ChoiceGroup from "$lib/components/workspace/ChoiceGroup.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import AppMark from "#lib/components/workspace/AppMark.svelte";
+  import SearchField from "#lib/components/workspace/SearchField.svelte";
+  import ChoiceGroup from "#lib/components/workspace/ChoiceGroup.svelte";
   import ActivityRows from "./DraftActivityRows.svelte";
   import Sidebar from "./DraftSidebar.svelte";
   import DownloadRow from "./DraftDownloadRow.svelte";
@@ -35,7 +35,7 @@
     filterCount,
     makeDetail,
   } from "./library-preview";
-  import WorkBadges from "$lib/components/workspace/WorkBadges.svelte";
+  import WorkBadges from "#lib/components/workspace/WorkBadges.svelte";
 
   let {
     view,

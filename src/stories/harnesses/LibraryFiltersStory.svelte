@@ -1,6 +1,6 @@
 <script lang="ts">
-  import LibraryFilters from "$lib/features/library/LibraryFilters.svelte";
-  import type { Account, ProductFilterFacets } from "$lib/model/types";
+  import LibraryFilters from "#lib/features/library/LibraryFilters.svelte";
+  import type { Account, ProductFilterFacets } from "#lib/model/types";
 
   let { active = false }: { active?: boolean } = $props();
 

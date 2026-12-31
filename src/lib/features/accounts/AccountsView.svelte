@@ -1,11 +1,11 @@
 <script lang="ts">
-  import PageHeader from "$lib/components/workspace/PageHeader.svelte";
-  import PageToolbar from "$lib/components/workspace/PageToolbar.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Modal from "$lib/components/workspace/Modal.svelte";
-  import type { Account, JobSnapshot } from "$lib/model/types";
-  import { enabledAccountCount } from "$lib/utils/accounts";
+  import PageHeader from "#lib/components/workspace/PageHeader.svelte";
+  import PageToolbar from "#lib/components/workspace/PageToolbar.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Modal from "#lib/components/workspace/Modal.svelte";
+  import type { Account, JobSnapshot } from "#lib/model/types";
+  import { enabledAccountCount } from "#lib/utils/accounts";
   import AccountEditor from "./AccountEditor.svelte";
   import AccountSourceRow from "./AccountSourceRow.svelte";
 

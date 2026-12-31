@@ -1,8 +1,8 @@
 <script lang="ts">
-  import PageHeader from "$lib/components/workspace/PageHeader.svelte";
-  import type { JobSnapshot } from "$lib/model/types";
-  import PageToolbar from "$lib/components/workspace/PageToolbar.svelte";
-  import Choices from "$lib/components/workspace/ChoiceGroup.svelte";
+  import PageHeader from "#lib/components/workspace/PageHeader.svelte";
+  import type { JobSnapshot } from "#lib/model/types";
+  import PageToolbar from "#lib/components/workspace/PageToolbar.svelte";
+  import Choices from "#lib/components/workspace/ChoiceGroup.svelte";
   import Row from "./DownloadQueueRow.svelte";
   let {
     jobs = [],

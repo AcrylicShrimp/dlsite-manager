@@ -1,14 +1,14 @@
 <script lang="ts">
-  import JobDetails from "$lib/features/activity/JobDetails.svelte";
-  import type { JobSnapshot } from "$lib/model/types";
+  import JobDetails from "#lib/features/activity/JobDetails.svelte";
+  import type { JobSnapshot } from "#lib/model/types";
   import {
     downloadQueueProgressPercent,
     jobLabel,
     isActiveJob,
-  } from "$lib/utils/jobs";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Progress from "$lib/components/workspace/Progress.svelte";
-  import Modal from "$lib/components/workspace/Modal.svelte";
+  } from "#lib/utils/jobs";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Progress from "#lib/components/workspace/Progress.svelte";
+  import Modal from "#lib/components/workspace/Modal.svelte";
   let {
     job,
     title,

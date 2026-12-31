@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { ageLabel, ageTone, productTypeFromCode } from "$lib/utils/products";
+  import { ageLabel, ageTone, productTypeFromCode } from "#lib/utils/products";
   let {
     workType,
     ageCategory,

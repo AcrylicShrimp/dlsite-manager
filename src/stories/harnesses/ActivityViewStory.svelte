@@ -1,7 +1,7 @@
 <script lang="ts">
-  import ActivityView from "$lib/features/activity/ActivityView.svelte";
-  import AppShell from "$lib/components/AppShell.svelte";
-  import type { AuditEvent, JobSnapshot } from "$lib/model/types";
+  import ActivityView from "#lib/features/activity/ActivityView.svelte";
+  import AppShell from "#lib/components/AppShell.svelte";
+  import type { AuditEvent, JobSnapshot } from "#lib/model/types";
   import { accountSyncJob } from "../fixtures/accounts";
   import { failedDownloadJob } from "../fixtures/jobs";
 

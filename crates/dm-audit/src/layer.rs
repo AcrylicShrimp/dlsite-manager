@@ -1,10 +1,10 @@
 use crate::{AuditEvent, AuditLogger};
 use serde_json::{Map, Value};
 use tracing::{
-    field::{Field, Visit},
     Event, Subscriber,
+    field::{Field, Visit},
 };
-use tracing_subscriber::{layer::Context, Layer};
+use tracing_subscriber::{Layer, layer::Context};
 
 pub struct DiagnosticLayer(pub AuditLogger);
 struct Fields(Map<String, Value>);

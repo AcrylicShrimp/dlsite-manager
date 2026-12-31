@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { View } from "$lib/model/types";
+  import type { View } from "#lib/model/types";
 
   type NavItem = {
     label: string;

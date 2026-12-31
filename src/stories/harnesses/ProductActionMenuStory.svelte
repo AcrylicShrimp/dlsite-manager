@@ -1,6 +1,6 @@
 <script lang="ts">
-  import ProductActionMenu from "$lib/features/library/ProductActionMenu.svelte";
-  import type { WorkDownloadStatus } from "$lib/model/types";
+  import ProductActionMenu from "#lib/features/library/ProductActionMenu.svelte";
+  import type { WorkDownloadStatus } from "#lib/model/types";
 
   let {
     downloadStatus = "notDownloaded",

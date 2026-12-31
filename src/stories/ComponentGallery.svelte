@@ -1,7 +1,7 @@
 <script lang="ts">
-  import Field from "$lib/components/ui/Field.svelte";
-  import UiButton from "$lib/components/ui/Button.svelte";
-  import TextInput from "$lib/components/ui/TextInput.svelte";
+  import Field from "#lib/components/ui/Field.svelte";
+  import UiButton from "#lib/components/ui/Button.svelte";
+  import TextInput from "#lib/components/ui/TextInput.svelte";
 
   let libraryRoot = $state("");
   let search = $state("voice drama");

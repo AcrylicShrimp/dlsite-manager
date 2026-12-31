@@ -1,6 +1,6 @@
 <script lang="ts">
-  import AccountSourceRow from "$lib/features/accounts/AccountSourceRow.svelte";
-  import type { Account } from "$lib/model/types";
+  import AccountSourceRow from "#lib/features/accounts/AccountSourceRow.svelte";
+  import type { Account } from "#lib/model/types";
   import {
     accountSyncJob,
     disabledAccount,

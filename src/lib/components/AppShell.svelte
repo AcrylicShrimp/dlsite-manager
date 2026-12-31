@@ -1,8 +1,8 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import type { Snippet } from "svelte";
-  import type { JobSnapshot, View } from "$lib/model/types";
-  import { isActiveJob, isDownloadQueueJob } from "$lib/utils/jobs";
+  import type { JobSnapshot, View } from "#lib/model/types";
+  import { isActiveJob, isDownloadQueueJob } from "#lib/utils/jobs";
   import Sidebar from "./workspace/Sidebar.svelte";
   import BackToTop from "./workspace/BackToTop.svelte";
   let {

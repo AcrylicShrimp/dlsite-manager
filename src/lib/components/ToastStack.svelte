@@ -1,9 +1,9 @@
 <script lang="ts">
   import { notificationPortal } from "./workspace/modal-stack";
-  import type { Toast } from "$lib/model/types";
+  import type { Toast } from "#lib/model/types";
   import Button from "./workspace/Button.svelte";
   import Icon from "./workspace/Icon.svelte";
-  import { splitDiagnosticMessage, type DiagnosticTarget } from "$lib/utils/diagnostic-message";
+  import { splitDiagnosticMessage, type DiagnosticTarget } from "#lib/utils/diagnostic-message";
 
   let {
     toasts,

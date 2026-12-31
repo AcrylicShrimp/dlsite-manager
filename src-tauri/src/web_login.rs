@@ -1,10 +1,10 @@
 use crate::AppState;
-use dm_api::web_session::{allowed_navigation, is_return_page, sign_in, WebSession, SIGN_IN_URL};
+use dm_api::web_session::{SIGN_IN_URL, WebSession, allowed_navigation, is_return_page, sign_in};
 use dm_library::{LibraryError, Result, WebLogin};
 use std::time::Duration;
 use tauri::{
-    webview::{NewWindowResponse, PageLoadEvent},
     AppHandle, Manager, WebviewUrl, WebviewWindow, WebviewWindowBuilder, WindowEvent,
+    webview::{NewWindowResponse, PageLoadEvent},
 };
 use tokio::sync::{mpsc, oneshot};
 
@@ -51,10 +51,10 @@ impl WebLogin for LoginWindow {
         .map_err(startup)?;
         let close = std::sync::Mutex::new(Some(close));
         window.on_window_event(move |event| {
-            if matches!(event, WindowEvent::Destroyed) {
-                if let Some(tx) = close.lock().unwrap().take() {
-                    let _ = tx.send(());
-                }
+            if matches!(event, WindowEvent::Destroyed)
+                && let Some(tx) = close.lock().unwrap().take()
+            {
+                let _ = tx.send(());
             }
         });
         let window = CloseOnDrop(window);

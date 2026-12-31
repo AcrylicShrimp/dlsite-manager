@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/sveltekit";
-import type { Product } from "$lib/model/types";
+import type { Product } from "#lib/model/types";
 import ProductCardStory from "./harnesses/ProductCardStory.svelte";
 
 const thumbnail =

@@ -6,11 +6,11 @@ mod privacy;
 mod store;
 
 use chrono::{SecondsFormat, Utc};
-pub use context::{record_current_failure, Operation, OperationContext};
-pub use environment::{EnvironmentSnapshot, ENVIRONMENT_KEYS};
+pub use context::{Operation, OperationContext, record_current_failure};
+pub use environment::{ENVIRONMENT_KEYS, EnvironmentSnapshot};
 pub use layer::DiagnosticLayer;
 use serde::{Deserialize, Serialize};
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{
     collections::VecDeque,
     path::{Path, PathBuf},

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import UpdatePanel from "$lib/features/settings/UpdatePanel.svelte";
+  import UpdatePanel from "#lib/features/settings/UpdatePanel.svelte";
 
   let {
     phase = "idle",

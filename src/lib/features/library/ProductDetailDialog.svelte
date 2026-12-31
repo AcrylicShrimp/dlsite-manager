@@ -1,25 +1,25 @@
 <script lang="ts">
-  import type { ProductDetail, JobSnapshot } from "$lib/model/types";
+  import type { ProductDetail, JobSnapshot } from "#lib/model/types";
   import {
     ageLabel,
     productCreditFields,
     productIsLocalOnly,
     productTypeFromCode,
-  } from "$lib/utils/products";
+  } from "#lib/utils/products";
   import {
     detailDate,
     downloadStatusLabel,
     formatBytes,
-  } from "$lib/utils/format";
-  import { isActiveJob, jobLabel } from "$lib/utils/jobs";
-  import BackToTop from "$lib/components/workspace/BackToTop.svelte";
-  import Modal from "$lib/components/workspace/Modal.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Disclosure from "$lib/components/workspace/Disclosure.svelte";
+  } from "#lib/utils/format";
+  import { isActiveJob, jobLabel } from "#lib/utils/jobs";
+  import BackToTop from "#lib/components/workspace/BackToTop.svelte";
+  import Modal from "#lib/components/workspace/Modal.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Disclosure from "#lib/components/workspace/Disclosure.svelte";
 
-  import TagChip from "$lib/components/workspace/TagChip.svelte";
-  import WorkBadges from "$lib/components/workspace/WorkBadges.svelte";
+  import TagChip from "#lib/components/workspace/TagChip.svelte";
+  import WorkBadges from "#lib/components/workspace/WorkBadges.svelte";
   let {
     detail,
     hiddenOnly = false,
@@ -53,7 +53,7 @@
     onCopyText?: (label: string, value: string | null, workId: string) => void;
     onCopyWorkId?: (id: string) => void;
     onCopyCredit?: (
-      field: import("$lib/model/types").ProductCreditField,
+      field: import("#lib/model/types").ProductCreditField,
       id: string,
     ) => void;
     onOpenDlsite?: (id: string) => void;

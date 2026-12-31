@@ -5,7 +5,7 @@ import { open as openDialog } from "@tauri-apps/plugin-dialog";
 import { diagnosticInvoke, observeNative } from "./diagnostics";
 import { relaunch } from "@tauri-apps/plugin-process";
 import { check } from "@tauri-apps/plugin-updater";
-import type { AppInfo, JobEvent } from "$lib/model/types";
+import type { AppInfo, JobEvent } from "#lib/model/types";
 
 export type AppUpdateProgress = {
   phase: "downloading" | "installing";

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import LibraryControls from "$lib/features/library/LibraryControls.svelte";
+  import LibraryControls from "#lib/features/library/LibraryControls.svelte";
 
   let {
     initialSearch = "",

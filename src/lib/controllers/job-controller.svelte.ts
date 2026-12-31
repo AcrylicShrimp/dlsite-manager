@@ -1,7 +1,7 @@
-import * as native from "$lib/api/native";
-import * as commands from "$lib/api/tauri";
-import type { JobEvent, JobSnapshot } from "$lib/model/types";
-import { upsertJob } from "$lib/utils/jobs";
+import * as native from "#lib/api/native";
+import * as commands from "#lib/api/tauri";
+import type { JobEvent, JobSnapshot } from "#lib/model/types";
+import { upsertJob } from "#lib/utils/jobs";
 
 export class JobController {
   jobs = $state<JobSnapshot[]>([]);

@@ -1,5 +1,5 @@
 //! Check one ZIP at a time without printing entry names.
-use dm_archive::{inspect_zip_names, ZipNameVerdict};
+use dm_archive::{ZipNameVerdict, inspect_zip_names};
 use std::{env, path::Path};
 
 fn main() -> Result<(), &'static str> {
@@ -20,8 +20,15 @@ fn main() -> Result<(), &'static str> {
         };
         println!(
             "#{} {} | declared={} invalid_declared={} ASCII={} UTF8_only={} CP932_only={} both={} neither={}",
-            i + 1, verdict, e.declared, e.invalid_declared, e.ascii,
-            e.utf8_only, e.cp932_only, e.both, e.neither
+            i + 1,
+            verdict,
+            e.declared,
+            e.invalid_declared,
+            e.ascii,
+            e.utf8_only,
+            e.cp932_only,
+            e.both,
+            e.neither
         );
     }
     Ok(())

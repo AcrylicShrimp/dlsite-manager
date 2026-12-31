@@ -1,12 +1,12 @@
 <script lang="ts">
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Choices from "$lib/components/workspace/ChoiceGroup.svelte";
-  import Row from "$lib/components/workspace/ListRow.svelte";
-  import Tag from "$lib/components/workspace/TagChip.svelte";
-  import Badges from "$lib/components/workspace/WorkBadges.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
-  import Disclosure from "$lib/components/workspace/Disclosure.svelte";
-  import SearchField from "$lib/components/workspace/SearchField.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Choices from "#lib/components/workspace/ChoiceGroup.svelte";
+  import Row from "#lib/components/workspace/ListRow.svelte";
+  import Tag from "#lib/components/workspace/TagChip.svelte";
+  import Badges from "#lib/components/workspace/WorkBadges.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
+  import Disclosure from "#lib/components/workspace/Disclosure.svelte";
+  import SearchField from "#lib/components/workspace/SearchField.svelte";
   let query = $state("");
   let filter = $state("all");
   let tab = $state("history");

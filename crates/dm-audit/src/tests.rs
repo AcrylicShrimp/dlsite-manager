@@ -7,7 +7,7 @@ fn archive(logger: &AuditLogger, destination: &Path) -> BTreeMap<String, String>
     (0..zip.len())
         .map(|i| {
             let mut file = zip.by_index(i).unwrap();
-            let name = file.name().to_owned();
+            let name = file.name().unwrap().into_owned();
             let mut data = String::new();
             file.read_to_string(&mut data).unwrap();
             (name, data)
@@ -294,10 +294,12 @@ fn environment_limits_keep_an_ordered_prefix_and_report_omissions() {
             .unwrap()
             > 0
     );
-    assert!(!env.variables["PATH"]["detail"]["entries"]
-        .as_array()
-        .unwrap()
-        .is_empty());
+    assert!(
+        !env.variables["PATH"]["detail"]["entries"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[test]
@@ -313,9 +315,11 @@ fn safe_tracing_layer_drops_messages_debug_and_third_party_targets() {
     let inner = logger.owner.shared.lock();
     assert_eq!(inner.ring.len(), 1);
     assert_eq!(inner.ring[0].details["httpStatus"], 503);
-    assert!(!serde_json::to_string(&inner.ring)
-        .unwrap()
-        .contains("PRIVATE-SECRET"));
+    assert!(
+        !serde_json::to_string(&inner.ring)
+            .unwrap()
+            .contains("PRIVATE-SECRET")
+    );
 }
 
 #[cfg(unix)]

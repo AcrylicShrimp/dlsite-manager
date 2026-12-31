@@ -1,32 +1,32 @@
 [package]
 name = "dm-library"
 version = "3.3.0"
-edition = "2021"
-license = "MIT"
+edition.workspace = true
+license.workspace = true
 publish = false
 
 [dependencies]
-reqwest = { version = "0.13.5", features = ["socks", "stream"] }
-tracing = "0.1.44"
-async-trait = "0.1.92"
-chrono = "0.4.45"
-dm-api = { path = "../dm-api" }
-dm-credentials = { path = "../dm-credentials" }
-dm-download = { path = "../dm-download" }
-dm-jobs = { path = "../dm-jobs" }
-dm-storage = { path = "../dm-storage" }
-serde_json = "1.0.151"
-thiserror = "2.0.20"
-tokio = { version = "1.53.1", features = ["fs", "rt", "sync", "time"] }
-uuid = { version = "1.26.0", features = ["v4"] }
+async-trait.workspace = true
+chrono.workspace = true
+dm-api.workspace = true
+dm-credentials.workspace = true
+dm-download.workspace = true
+dm-jobs.workspace = true
+dm-storage.workspace = true
+reqwest = { workspace = true, features = ["socks", "stream"] }
+serde_json.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["fs", "rt", "sync", "time"] }
+tracing.workspace = true
+uuid = { workspace = true, features = ["v4"] }
 
 [dev-dependencies]
-dm-audit = { path = "../dm-audit" }
-dm-archive = { path = "../dm-archive" }
-tempfile = "3.27.0"
-zip = { version = "8.6.0", default-features = false, features = ["deflate"] }
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }
-url = "2.5.8"
+dm-archive.workspace = true
+dm-audit.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
+url.workspace = true
+zip = { workspace = true, features = ["deflate"] }
 
 [lints]
 workspace = true

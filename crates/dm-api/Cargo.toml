@@ -1,29 +1,29 @@
 [package]
 name = "dm-api"
 version = "3.3.0"
-edition = "2021"
-license = "MIT"
+edition.workspace = true
+license.workspace = true
 publish = false
 
 [dependencies]
-tracing = "0.1.44"
-bytes = "1.12.1"
-chrono = { version = "0.4.45", features = ["serde"] }
-cookie_store = { version = "0.22.1", features = ["serde_json"] }
-futures-core = "0.3.34"
-reqwest = { version = "0.13.5", features = ["cookies", "json", "query", "socks", "stream"] }
-reqwest_cookie_store = "0.10.0"
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-serde_path_to_error = "0.1.20"
-thiserror = "2.0.20"
-tokio = { version = "1.53.1", features = ["net", "sync", "time"] }
-url = { version = "2.5.8", features = ["serde"] }
+bytes.workspace = true
+chrono = { workspace = true, features = ["serde"] }
+cookie_store = { workspace = true, features = ["serde_json"] }
+futures-core.workspace = true
+reqwest = { workspace = true, features = ["cookies", "json", "query", "socks", "stream"] }
+reqwest_cookie_store.workspace = true
+serde = { workspace = true, features = ["derive"] }
+serde_json.workspace = true
+serde_path_to_error.workspace = true
+thiserror.workspace = true
+tokio = { workspace = true, features = ["net", "sync", "time"] }
+tracing.workspace = true
+url = { workspace = true, features = ["serde"] }
 
 [dev-dependencies]
-dm-credentials = { path = "../dm-credentials" }
-dotenvy = "0.15.7"
-tokio = { version = "1.53.1", features = ["macros", "rt-multi-thread"] }
+dm-credentials.workspace = true
+dotenvy.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread"] }
 
 [lints]
 workspace = true

@@ -1,6 +1,6 @@
 <script lang="ts">
-  import ProductDetailDialog from "$lib/features/library/ProductDetailDialog.svelte";
-  import type { ProductCreditField, ProductDetail } from "$lib/model/types";
+  import ProductDetailDialog from "#lib/features/library/ProductDetailDialog.svelte";
+  import type { ProductCreditField, ProductDetail } from "#lib/model/types";
 
   let { detail }: { detail: ProductDetail } = $props();
 

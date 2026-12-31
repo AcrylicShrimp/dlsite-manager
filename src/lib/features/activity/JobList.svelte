@@ -1,7 +1,7 @@
 <script lang="ts">
-  import UiButton from "$lib/components/ui/Button.svelte";
-  import type { JobSnapshot } from "$lib/model/types";
-  import { isActiveJob, jobLabel } from "$lib/utils/jobs";
+  import UiButton from "#lib/components/ui/Button.svelte";
+  import type { JobSnapshot } from "#lib/model/types";
+  import { isActiveJob, jobLabel } from "#lib/utils/jobs";
 
   let {
     jobs = [],

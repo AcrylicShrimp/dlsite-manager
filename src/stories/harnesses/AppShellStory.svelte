@@ -1,6 +1,6 @@
 <script lang="ts">
-  import AppShell from "$lib/components/AppShell.svelte";
-  import type { View } from "$lib/model/types";
+  import AppShell from "#lib/components/AppShell.svelte";
+  import type { View } from "#lib/model/types";
 
   let { initialView = "library" }: { initialView?: View } = $props();
   let activeView = $state<View>("library");

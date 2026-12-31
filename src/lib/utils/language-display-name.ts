@@ -1,6 +1,6 @@
-import languages from "$lib/data/cldr-48.2.3/languages.json";
-import territories from "$lib/data/cldr-48.2.3/territories.json";
-import scripts from "$lib/data/cldr-48.2.3/scripts.json";
+import languages from "#lib/data/cldr-48.2.3/languages.json";
+import territories from "#lib/data/cldr-48.2.3/territories.json";
+import scripts from "#lib/data/cldr-48.2.3/scripts.json";
 
 const languageNames: Record<string, string> =
   languages.main.en.localeDisplayNames.languages;

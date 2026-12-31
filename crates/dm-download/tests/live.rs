@@ -2,8 +2,8 @@
 mod session;
 use dm_api::{DlsiteClient, DlsiteClientConfig, WorkId};
 use dm_download::{
-    download_work_files, probe_download_file_metadata, CancellationToken, DownloadJobRequest,
-    UnpackPolicy,
+    CancellationToken, DownloadJobRequest, UnpackPolicy, download_work_files,
+    probe_download_file_metadata,
 };
 use std::{
     env,

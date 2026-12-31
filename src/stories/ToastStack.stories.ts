@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/sveltekit";
 import { fn } from "storybook/test";
-import ToastStack from "$lib/components/ToastStack.svelte";
+import ToastStack from "#lib/components/ToastStack.svelte";
 
 const meta = {
   title: "Feedback/Toast Stack",

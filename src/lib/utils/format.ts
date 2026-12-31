@@ -2,7 +2,7 @@ import type {
   BulkWorkDownloadPreview,
   ProductTextValue,
   WorkDownloadStatus,
-} from "$lib/model/types";
+} from "#lib/model/types";
 
 export function bulkDownloadExpectedBytesLabel(preview: BulkWorkDownloadPreview) {
   if (typeof preview.totalExpectedBytes === "number") {

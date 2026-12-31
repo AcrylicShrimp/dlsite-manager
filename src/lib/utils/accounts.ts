@@ -1,5 +1,5 @@
-import type { Account } from "$lib/model/types";
-import { shortDate } from "$lib/utils/format";
+import type { Account } from "#lib/model/types";
+import { shortDate } from "#lib/utils/format";
 
 export function accountLastSyncLabel(account: Account) {
   return account.lastSyncAt ? shortDate(account.lastSyncAt) : "Never synced";

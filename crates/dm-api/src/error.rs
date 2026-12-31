@@ -70,10 +70,10 @@ pub fn request_os_error_code(error: &reqwest::Error) -> Option<i32> {
     let mut current: Option<&(dyn std::error::Error + 'static)> = std::error::Error::source(error);
     for _ in 0..8 {
         let err = current?;
-        if let Some(io_err) = err.downcast_ref::<std::io::Error>() {
-            if let Some(code) = io_err.raw_os_error() {
-                return Some(code);
-            }
+        if let Some(io_err) = err.downcast_ref::<std::io::Error>()
+            && let Some(code) = io_err.raw_os_error()
+        {
+            return Some(code);
         }
         current = err.source();
     }

@@ -15,10 +15,10 @@ pub(super) fn checked_child(path: &Path, roots: &[&Path]) -> Result<PathBuf> {
     }
     // Reject symlinks even when they currently point inside the permitted root.
     for ancestor in path.ancestors() {
-        if let Ok(meta) = std::fs::symlink_metadata(ancestor) {
-            if meta.file_type().is_symlink() {
-                return Err(LibraryError::DownloadPathOutsideRoots(path.to_owned()));
-            }
+        if let Ok(meta) = std::fs::symlink_metadata(ancestor)
+            && meta.file_type().is_symlink()
+        {
+            return Err(LibraryError::DownloadPathOutsideRoots(path.to_owned()));
         }
     }
     let allowed = roots
@@ -565,12 +565,13 @@ mod tests {
                 assert_eq!(state.completed_at.as_deref(), Some("new"));
                 assert_eq!(bytes, b"new");
             }
-            assert!(f
-                .library
-                .storage
-                .download_finalization("RJ000001")
-                .await?
-                .is_none());
+            assert!(
+                f.library
+                    .storage
+                    .download_finalization("RJ000001")
+                    .await?
+                    .is_none()
+            );
         }
         Ok(())
     }
@@ -594,11 +595,12 @@ mod tests {
             b"new"
         );
         let g = Fixture::new().await?;
-        assert!(g
-            .installation
-            .prepare_with_rename_error(Some(io::ErrorKind::PermissionDenied))
-            .await
-            .is_err());
+        assert!(
+            g.installation
+                .prepare_with_rename_error(Some(io::ErrorKind::PermissionDenied))
+                .await
+                .is_err()
+        );
         assert!(!g.installation.payload().exists());
         g.recover().await?;
         assert_eq!(
@@ -609,8 +611,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn interrupted_delete_recovers_before_removing_and_manual_mark_blocks_without_staging_authority(
-    ) -> Result<()> {
+    async fn interrupted_delete_recovers_before_removing_and_manual_mark_blocks_without_staging_authority()
+    -> Result<()> {
         let mut f = Fixture::new().await?;
         f.installation.prepare().await?;
         tokio::fs::rename(
@@ -793,12 +795,13 @@ mod tests {
                         &f.installation.record.operation_id[..8]
                     );
                 }
-                assert!(f
-                    .library
-                    .storage
-                    .download_finalization("RJ000001")
-                    .await?
-                    .is_some());
+                assert!(
+                    f.library
+                        .storage
+                        .download_finalization("RJ000001")
+                        .await?
+                        .is_some()
+                );
                 assert_eq!(
                     f.library.storage.work_download_state("RJ000001").await?,
                     f.old
@@ -906,12 +909,13 @@ mod tests {
             .await?;
         assert!(!Path::new(&f.installation.record.staging_path).exists());
         assert!(!Path::new(&f.installation.record.final_path).exists());
-        assert!(f
-            .library
-            .storage
-            .download_finalization("RJ000001")
-            .await?
-            .is_none());
+        assert!(
+            f.library
+                .storage
+                .download_finalization("RJ000001")
+                .await?
+                .is_none()
+        );
         assert_eq!(
             f.library
                 .storage
@@ -980,11 +984,12 @@ mod tests {
                 f.reopen().await?;
                 if boundary < 2 {
                     // Repeated failed recovery must remain safe with the original intent.
-                    assert!(f
-                        .library
-                        .recover_download_inner("RJ000001", &roots, removing)
-                        .await
-                        .is_err());
+                    assert!(
+                        f.library
+                            .recover_download_inner("RJ000001", &roots, removing)
+                            .await
+                            .is_err()
+                    );
                     let mut tx = f.library.storage.begin_write().await?;
                     tx.execute("DROP TRIGGER reject_handoff").await?;
                     tx.commit().await?;
@@ -1000,12 +1005,13 @@ mod tests {
                     assert_eq!(state.status, WorkDownloadStatus::NotDownloaded);
                     assert!(!Path::new(&f.installation.record.staging_path).exists());
                     assert!(!Path::new(&f.installation.record.final_path).exists());
-                    assert!(f
-                        .library
-                        .storage
-                        .download_finalization("RJ000001")
-                        .await?
-                        .is_none());
+                    assert!(
+                        f.library
+                            .storage
+                            .download_finalization("RJ000001")
+                            .await?
+                            .is_none()
+                    );
                 }
             }
         }
@@ -1045,30 +1051,33 @@ mod tests {
                 f.library.storage.work_download_state("RJ000001").await?,
                 previous_update.clone().into()
             );
-            assert!(f
-                .library
-                .storage
-                .download_finalization("RJ000001")
-                .await?
-                .is_some());
+            assert!(
+                f.library
+                    .storage
+                    .download_finalization("RJ000001")
+                    .await?
+                    .is_some()
+            );
             f.reopen().await?;
         }
-        assert!(f
-            .library
-            .recover_download_inner("RJ000001", &roots, true)
-            .await
-            .is_err());
+        assert!(
+            f.library
+                .recover_download_inner("RJ000001", &roots, true)
+                .await
+                .is_err()
+        );
         assert!(!previous_staging.exists());
         assert_eq!(
             f.library.storage.work_download_state("RJ000001").await?,
             previous_update.into()
         );
-        assert!(f
-            .library
-            .storage
-            .download_finalization("RJ000001")
-            .await?
-            .is_some());
+        assert!(
+            f.library
+                .storage
+                .download_finalization("RJ000001")
+                .await?
+                .is_some()
+        );
         f.reopen().await?;
         let mut tx = f.library.storage.begin_write().await?;
         tx.execute("DROP TRIGGER reject_tracking").await?;
@@ -1097,15 +1106,16 @@ mod tests {
             b"not-this-operation",
         )?;
         f.reopen().await?;
-        assert!(f
-            .library
-            .remove_work_download(WorkDownloadRemovalRequest::new(
-                "RJ000001",
-                &f.root.join("library"),
-                &f.root.join("staging")
-            ))
-            .await
-            .is_err());
+        assert!(
+            f.library
+                .remove_work_download(WorkDownloadRemovalRequest::new(
+                    "RJ000001",
+                    &f.root.join("library"),
+                    &f.root.join("staging")
+                ))
+                .await
+                .is_err()
+        );
         let report = f
             .library
             .import_local_work_downloads(LocalWorkImportRequest::new(&f.root.join("library")))
@@ -1162,12 +1172,13 @@ mod tests {
     #[tokio::test]
     async fn wrong_commit_identity_rolls_back_the_entire_sql_transaction() -> Result<()> {
         let f = Fixture::new().await?;
-        assert!(f
-            .library
-            .storage
-            .commit_download_finalization("wrong-id", &f.update)
-            .await
-            .is_err());
+        assert!(
+            f.library
+                .storage
+                .commit_download_finalization("wrong-id", &f.update)
+                .await
+                .is_err()
+        );
         assert_eq!(
             f.library.storage.work_download_state("RJ000001").await?,
             f.old
@@ -1207,9 +1218,11 @@ mod tests {
                     &staging_root,
                 )),
         );
-        assert!(tokio::time::timeout(Duration::from_millis(10), &mut remove)
-            .await
-            .is_err());
+        assert!(
+            tokio::time::timeout(Duration::from_millis(10), &mut remove)
+                .await
+                .is_err()
+        );
         assert_eq!(
             f.library.storage.work_download_state("RJ000001").await?,
             f.old
@@ -1247,11 +1260,12 @@ mod tests {
             "content",
             Path::new(&f.installation.record.staging_path).join("link"),
         )?;
-        assert!(f
-            .installation
-            .prepare_with_rename_error(Some(io::ErrorKind::CrossesDevices))
-            .await
-            .is_err());
+        assert!(
+            f.installation
+                .prepare_with_rename_error(Some(io::ErrorKind::CrossesDevices))
+                .await
+                .is_err()
+        );
         f.recover().await?;
         assert_eq!(
             f.library.storage.work_download_state("RJ000001").await?,

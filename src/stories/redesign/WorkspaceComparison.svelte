@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { View } from "$lib/model/types";
+  import type { View } from "#lib/model/types";
   import { views, labels, type Scenario } from "../fixtures/redesign";
   let view = $state<View>("activity");
   let scenario = $state<Scenario>("populated");

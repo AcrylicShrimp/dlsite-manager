@@ -1,8 +1,8 @@
 <script lang="ts">
-  import Modal from "$lib/components/workspace/Modal.svelte";
-  import UiButton from "$lib/components/ui/Button.svelte";
-  import type { BulkDownloadDialog } from "$lib/model/types";
-  import { bulkDownloadExpectedBytesLabel } from "$lib/utils/format";
+  import Modal from "#lib/components/workspace/Modal.svelte";
+  import UiButton from "#lib/components/ui/Button.svelte";
+  import type { BulkDownloadDialog } from "#lib/model/types";
+  import { bulkDownloadExpectedBytesLabel } from "#lib/utils/format";
 
   let {
     dialog,

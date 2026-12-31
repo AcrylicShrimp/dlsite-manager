@@ -1,5 +1,5 @@
 import type { Meta, StoryObj } from "@storybook/sveltekit";
-import WorkspaceHeader from "$lib/components/WorkspaceHeader.svelte";
+import WorkspaceHeader from "#lib/components/WorkspaceHeader.svelte";
 
 const meta = {
   title: "Shell/Workspace Header",

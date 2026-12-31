@@ -3,8 +3,8 @@ import type {
   ProductDetail,
   ProductFilterFacets,
   ProductTextValue,
-} from "$lib/model/types";
-import { productIsLocalOnly, productType } from "$lib/utils/products";
+} from "#lib/model/types";
+import { productIsLocalOnly, productType } from "#lib/utils/products";
 
 // Local Storybook projections only. Production queries remain owned by Rust.
 export type PreviewProduct = Product & {

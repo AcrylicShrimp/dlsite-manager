@@ -1,13 +1,13 @@
 <script lang="ts">
-  import { exportDiagnostics, operationEvents } from "$lib/api/diagnostics";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Disclosure from "$lib/components/workspace/Disclosure.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
-  import Modal from "$lib/components/workspace/Modal.svelte";
-  import type { AuditEvent } from "$lib/model/types";
-  import type { DiagnosticTarget } from "$lib/utils/diagnostic-message";
-  import { shortDate } from "$lib/utils/format";
-  import { auditDetail, auditOutcomeLabel } from "$lib/utils/jobs";
+  import { exportDiagnostics, operationEvents } from "#lib/api/diagnostics";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Disclosure from "#lib/components/workspace/Disclosure.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
+  import Modal from "#lib/components/workspace/Modal.svelte";
+  import type { AuditEvent } from "#lib/model/types";
+  import type { DiagnosticTarget } from "#lib/utils/diagnostic-message";
+  import { shortDate } from "#lib/utils/format";
+  import { auditDetail, auditOutcomeLabel } from "#lib/utils/jobs";
 
   let { target, onClose }: { target: DiagnosticTarget; onClose: () => void } = $props();
   let events = $state<AuditEvent[]>([]);

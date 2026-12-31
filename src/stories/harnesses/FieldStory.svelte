@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Field from "$lib/components/ui/Field.svelte";
-  import TextInput from "$lib/components/ui/TextInput.svelte";
+  import Field from "#lib/components/ui/Field.svelte";
+  import TextInput from "#lib/components/ui/TextInput.svelte";
 
   let {
     label = "Library folder",

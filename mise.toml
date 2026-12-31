@@ -2,7 +2,7 @@
 claude = "latest"  # [skip ci]
 node = "22"
 pinact = "latest"  # [skip ci]
-pnpm = "12.3.4"
+pnpm = "12.31.0"
 rust = "latest"
 
 [tasks.setup]

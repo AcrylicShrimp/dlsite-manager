@@ -1,5 +1,5 @@
 use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
-use serde::{de::Error as _, Deserialize, Deserializer, Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error as _};
 use serde_json::Value;
 use std::{collections::BTreeMap, fmt};
 use url::Url;
@@ -737,10 +737,12 @@ mod tests {
 
     #[test]
     fn empty_batch_is_valid_but_incomplete_metadata_is_an_error() {
-        assert!(serde_json::from_str::<WorksResponse>(r#"{"works":[]}"#)
-            .unwrap()
-            .works
-            .is_empty());
+        assert!(
+            serde_json::from_str::<WorksResponse>(r#"{"works":[]}"#)
+                .unwrap()
+                .works
+                .is_empty()
+        );
         assert!(
             serde_json::from_str::<WorksResponse>(r#"{"works":[{"workno":"RJ000001"}]}"#).is_err()
         );

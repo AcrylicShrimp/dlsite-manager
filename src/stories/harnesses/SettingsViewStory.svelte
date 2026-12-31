@@ -1,11 +1,11 @@
 <script lang="ts">
-  import SettingsView from "$lib/features/settings/SettingsView.svelte";
-  import { DEFAULT_LANGUAGE_PRIORITY } from "$lib/model/constants";
+  import SettingsView from "#lib/features/settings/SettingsView.svelte";
+  import { DEFAULT_LANGUAGE_PRIORITY } from "#lib/model/constants";
   import {
     buildLanguagePriority,
     languagePriorityPatch,
     moveLanguagePriority,
-  } from "$lib/utils/name-language-priority";
+  } from "#lib/utils/name-language-priority";
 
   let {
     viewState = "ready",

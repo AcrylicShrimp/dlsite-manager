@@ -4,8 +4,8 @@
     SORT_OPTIONS,
     SOURCE_FILTERS,
     TYPE_FILTERS,
-  } from "$lib/model/constants";
-  import type { Account, ProductFilterFacets } from "$lib/model/types";
+  } from "#lib/model/constants";
+  import type { Account, ProductFilterFacets } from "#lib/model/types";
 
   let {
     accounts = [],

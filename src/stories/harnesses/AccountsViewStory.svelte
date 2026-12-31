@@ -1,6 +1,6 @@
 <script lang="ts">
-  import AccountsView from "$lib/features/accounts/AccountsView.svelte";
-  import type { Account, JobSnapshot } from "$lib/model/types";
+  import AccountsView from "#lib/features/accounts/AccountsView.svelte";
+  import type { Account, JobSnapshot } from "#lib/model/types";
   import {
     accountSyncJob,
     disabledAccount,

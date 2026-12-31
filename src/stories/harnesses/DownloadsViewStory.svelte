@@ -1,6 +1,6 @@
 <script lang="ts">
-  import DownloadsView from "$lib/features/downloads/DownloadsView.svelte";
-  import type { JobSnapshot } from "$lib/model/types";
+  import DownloadsView from "#lib/features/downloads/DownloadsView.svelte";
+  import type { JobSnapshot } from "#lib/model/types";
   import {
     cancellingDownloadJob,
     queuedDownloadJob,

@@ -55,17 +55,21 @@ async fn upgrades_legacy_names_and_preserves_related_records() -> Result<()> {
     let columns: Vec<String> = sqlx::query_scalar("SELECT name FROM pragma_table_info('works')")
         .fetch_all(&storage.pool)
         .await?;
-    assert!(!columns
-        .iter()
-        .any(|name| name == "title" || name == "maker_name"));
+    assert!(
+        !columns
+            .iter()
+            .any(|name| name == "title" || name == "maker_name")
+    );
     let indexes: Vec<String> = sqlx::query_scalar(
         "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'works'",
     )
     .fetch_all(&storage.pool)
     .await?;
-    assert!(!indexes
-        .iter()
-        .any(|name| name == "works_title_idx" || name == "works_maker_name_idx"));
+    assert!(
+        !indexes
+            .iter()
+            .any(|name| name == "works_title_idx" || name == "works_maker_name_idx")
+    );
     let retained: String =
         sqlx::query_scalar("SELECT title_json FROM works WHERE work_id = 'RJ000001'")
             .fetch_one(&storage.pool)
@@ -105,10 +109,12 @@ async fn upgrades_legacy_names_and_preserves_related_records() -> Result<()> {
             .title,
         "RJ000004"
     );
-    assert!(sqlx::query("PRAGMA foreign_key_check")
-        .fetch_all(&storage.pool)
-        .await?
-        .is_empty());
+    assert!(
+        sqlx::query("PRAGMA foreign_key_check")
+            .fetch_all(&storage.pool)
+            .await?
+            .is_empty()
+    );
     let count: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM works")
         .fetch_one(&storage.pool)
         .await?;

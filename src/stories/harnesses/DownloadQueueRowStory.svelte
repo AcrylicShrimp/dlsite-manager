@@ -1,6 +1,6 @@
 <script lang="ts">
-  import DownloadQueueRow from "$lib/features/downloads/DownloadQueueRow.svelte";
-  import type { JobSnapshot } from "$lib/model/types";
+  import DownloadQueueRow from "#lib/features/downloads/DownloadQueueRow.svelte";
+  import type { JobSnapshot } from "#lib/model/types";
 
   let { job }: { job: JobSnapshot } = $props();
   let lastAction = $state("No action yet");

@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { JobSnapshot } from "$lib/model/types";
-  import { bulkDownloadResult, jobLabel } from "$lib/utils/jobs";
-  import { detailDate } from "$lib/utils/format";
-  import Disclosure from "$lib/components/workspace/Disclosure.svelte";
+  import type { JobSnapshot } from "#lib/model/types";
+  import { bulkDownloadResult, jobLabel } from "#lib/utils/jobs";
+  import { detailDate } from "#lib/utils/format";
+  import Disclosure from "#lib/components/workspace/Disclosure.svelte";
   let {
     job,
     title,

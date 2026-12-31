@@ -1,14 +1,14 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import UiButton from "$lib/components/ui/Button.svelte";
+  import UiButton from "#lib/components/ui/Button.svelte";
   import {
     diagnosticRuns,
     exportDiagnostics,
     getDiagnosticSummary,
     operationEvents,
     supportSummary,
-  } from "$lib/api/diagnostics";
-  import type { AuditEvent } from "$lib/model/types";
+  } from "#lib/api/diagnostics";
+  import type { AuditEvent } from "#lib/model/types";
   let {
     events = [],
     initialOperationId = "",

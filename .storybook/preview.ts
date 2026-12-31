@@ -1,5 +1,5 @@
 import type { Preview } from "@storybook/sveltekit";
-import "$lib/styles/theme.css";
+import "#lib/styles/theme.css";
 
 const preview: Preview = {
   parameters: {

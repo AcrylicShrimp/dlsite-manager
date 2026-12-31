@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ProductImagePreview from "$lib/features/library/ProductImagePreview.svelte";
+  import ProductImagePreview from "#lib/features/library/ProductImagePreview.svelte";
 
   let { longTitle = false }: { longTitle?: boolean } = $props();
 

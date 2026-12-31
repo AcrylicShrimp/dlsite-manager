@@ -6,8 +6,8 @@ use std::{
     fmt,
     future::Future,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc, Mutex, MutexGuard,
+        atomic::{AtomicBool, Ordering},
     },
 };
 use tokio::sync::broadcast;
@@ -844,7 +844,7 @@ fn now_string() -> String {
 mod tests {
     use super::*;
     use serde_json::json;
-    use tokio::time::{sleep, timeout, Duration};
+    use tokio::time::{Duration, sleep, timeout};
 
     #[tokio::test]
     async fn panicking_job_finishes_and_does_not_expose_the_panic_payload() {
@@ -895,12 +895,16 @@ mod tests {
         );
 
         let events = drain_until_terminal(&mut receiver).await;
-        assert!(events
-            .iter()
-            .any(|event| event.event_kind == JobEventKind::Created));
-        assert!(events
-            .iter()
-            .any(|event| event.event_kind == JobEventKind::Started));
+        assert!(
+            events
+                .iter()
+                .any(|event| event.event_kind == JobEventKind::Created)
+        );
+        assert!(
+            events
+                .iter()
+                .any(|event| event.event_kind == JobEventKind::Started)
+        );
         assert_eq!(events.last().unwrap().snapshot.status, JobStatus::Succeeded);
     }
 
@@ -1016,9 +1020,11 @@ mod tests {
 
         assert_eq!(snapshot.status, JobStatus::Succeeded);
         assert!(!events.is_empty());
-        assert!(events
-            .windows(2)
-            .all(|events| events[0].sequence < events[1].sequence));
+        assert!(
+            events
+                .windows(2)
+                .all(|events| events[0].sequence < events[1].sequence)
+        );
         assert_eq!(events.last().unwrap().status, JobStatus::Succeeded);
         assert_eq!(events.last().unwrap().snapshot.id, id);
     }
@@ -1067,10 +1073,10 @@ mod tests {
     async fn wait_for_terminal(manager: &JobManager, id: &JobId) -> JobSnapshot {
         timeout(Duration::from_secs(2), async {
             loop {
-                if let Some(snapshot) = manager.get_job(id) {
-                    if snapshot.status.is_terminal() {
-                        return snapshot;
-                    }
+                if let Some(snapshot) = manager.get_job(id)
+                    && snapshot.status.is_terminal()
+                {
+                    return snapshot;
                 }
 
                 sleep(Duration::from_millis(5)).await;
@@ -1083,10 +1089,10 @@ mod tests {
     async fn wait_for_status(manager: &JobManager, id: &JobId, status: JobStatus) -> JobSnapshot {
         timeout(Duration::from_secs(2), async {
             loop {
-                if let Some(snapshot) = manager.get_job(id) {
-                    if snapshot.status == status {
-                        return snapshot;
-                    }
+                if let Some(snapshot) = manager.get_job(id)
+                    && snapshot.status == status
+                {
+                    return snapshot;
                 }
 
                 sleep(Duration::from_millis(5)).await;

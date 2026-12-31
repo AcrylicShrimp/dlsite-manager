@@ -1,5 +1,5 @@
 import { invoke as rawInvoke } from "@tauri-apps/api/core";
-import type { AuditEvent } from "$lib/model/types";
+import type { AuditEvent } from "#lib/model/types";
 
 type Failure = {
   clientId: string;

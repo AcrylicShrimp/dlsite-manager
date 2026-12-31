@@ -451,10 +451,10 @@ impl OperationGraph {
         let mut result = BTreeSet::new();
         let mut pending = vec![selected];
         while let Some(id) = pending.pop() {
-            if result.insert(id.to_owned()) {
-                if let Some(adjacent) = neighbors.get(id) {
-                    pending.extend(adjacent.iter().copied());
-                }
+            if result.insert(id.to_owned())
+                && let Some(adjacent) = neighbors.get(id)
+            {
+                pending.extend(adjacent.iter().copied());
             }
         }
         result
@@ -564,13 +564,11 @@ impl AuditLogger {
                 if run_id != self.run_id()
                     && regular(&path).unwrap_or(false)
                     && path.metadata().is_ok_and(|m| m.len() <= 64 * 1024)
+                    && let Ok(data) = fs::read(&path)
+                    && let Ok(value) = serde_json::from_slice(&data)
                 {
-                    if let Ok(data) = fs::read(&path) {
-                        if let Ok(value) = serde_json::from_slice(&data) {
-                            metadata = value;
-                            metadata_missing = false;
-                        }
-                    }
+                    metadata = value;
+                    metadata_missing = false;
                 }
                 match fs::read_dir(&dir) {
                     Ok(entries) => {

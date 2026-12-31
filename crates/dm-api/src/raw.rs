@@ -1,5 +1,5 @@
-use crate::{client::limited_text_snippet, DmApiError, Result};
-use reqwest::{header::LOCATION, Response};
+use crate::{DmApiError, Result, client::limited_text_snippet};
+use reqwest::{Response, header::LOCATION};
 use std::collections::BTreeMap;
 use url::Url;
 

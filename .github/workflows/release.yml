@@ -20,7 +20,7 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  PNPM_VERSION: "12.3.4"
+  PNPM_VERSION: "12.31.0"
 
 jobs:
   prepare:

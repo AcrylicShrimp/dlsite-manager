@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { WorkDownloadStatus } from "$lib/model/types";
+  import type { WorkDownloadStatus } from "#lib/model/types";
 
   let {
     workId,

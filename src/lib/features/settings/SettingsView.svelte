@@ -1,22 +1,22 @@
 <script lang="ts">
-  import PageHeader from "$lib/components/workspace/PageHeader.svelte";
-  import FormActions from "$lib/components/workspace/FormActions.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import UiButton from "$lib/components/ui/Button.svelte";
-  import Choices from "$lib/components/workspace/ChoiceGroup.svelte";
-  import Mark from "$lib/components/workspace/AppMark.svelte";
-  import Disclosure from "$lib/components/workspace/Disclosure.svelte";
-  import Field from "$lib/components/ui/Field.svelte";
-  import TextInput from "$lib/components/ui/TextInput.svelte";
-  import UpdatePanel from "$lib/features/settings/UpdatePanel.svelte";
-  import type { AppInfo } from "$lib/model/types";
-  import { appInfoValue } from "$lib/utils/format";
-  import { DEFAULT_LANGUAGE_PRIORITY } from "$lib/model/constants";
+  import PageHeader from "#lib/components/workspace/PageHeader.svelte";
+  import FormActions from "#lib/components/workspace/FormActions.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import UiButton from "#lib/components/ui/Button.svelte";
+  import Choices from "#lib/components/workspace/ChoiceGroup.svelte";
+  import Mark from "#lib/components/workspace/AppMark.svelte";
+  import Disclosure from "#lib/components/workspace/Disclosure.svelte";
+  import Field from "#lib/components/ui/Field.svelte";
+  import TextInput from "#lib/components/ui/TextInput.svelte";
+  import UpdatePanel from "#lib/features/settings/UpdatePanel.svelte";
+  import type { AppInfo } from "#lib/model/types";
+  import { appInfoValue } from "#lib/utils/format";
+  import { DEFAULT_LANGUAGE_PRIORITY } from "#lib/model/constants";
   import {
     languageCodeLabel,
     languageDisplayName,
-  } from "$lib/utils/language-display-name";
-  import unicodeLicense from "$lib/data/cldr-48.2.3/LICENSE?raw";
+  } from "#lib/utils/language-display-name";
+  import unicodeLicense from "#lib/data/cldr-48.2.3/LICENSE?raw";
 
   let {
     libraryRoot = $bindable(""),

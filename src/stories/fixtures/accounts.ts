@@ -1,4 +1,4 @@
-import type { Account, JobSnapshot } from "$lib/model/types";
+import type { Account, JobSnapshot } from "#lib/model/types";
 
 export const primaryAccount: Account = {
   id: "primary",

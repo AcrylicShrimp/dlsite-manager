@@ -1,4 +1,4 @@
-use dm_archive::{extract_archive_plan, plan_archive_handling, ArchiveExtractOptions, ArchivePlan};
+use dm_archive::{ArchiveExtractOptions, ArchivePlan, extract_archive_plan, plan_archive_handling};
 use std::{
     env,
     error::Error,

@@ -10,20 +10,20 @@
     facetsFor,
     type PreviewProduct,
   } from "../redesign/library-preview";
-  import { DEFAULT_LANGUAGE_PRIORITY } from "$lib/model/constants";
-  import { isActiveJob } from "$lib/utils/jobs";
+  import { DEFAULT_LANGUAGE_PRIORITY } from "#lib/model/constants";
+  import { isActiveJob } from "#lib/utils/jobs";
   import type {
     ProductListRequest,
     SaveAccountRequest,
     StartWorkDownloadRequest,
-  } from "$lib/api/tauri";
+  } from "#lib/api/tauri";
   import type {
     Account,
     AppSettings,
     Product,
     ProductTextValue,
     JobSnapshot,
-  } from "$lib/model/types";
+  } from "#lib/model/types";
   let ready = $state(false);
   onMount(() => {
     const fixture = makeFixture("long");

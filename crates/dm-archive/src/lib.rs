@@ -3,10 +3,9 @@ use std::{
     fs, io,
     path::{Component, Path, PathBuf},
 };
-use zip::read::HasZipMetadata;
 
 mod zip_names;
-pub use zip_names::{inspect_zip_names, ZipNameReport, ZipNameVerdict};
+pub use zip_names::{ZipNameReport, ZipNameVerdict, inspect_zip_names};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ArchiveExtractOptions {
@@ -40,9 +39,7 @@ pub enum ArchiveError {
     Rar(#[from] unrar_ng::error::UnrarError),
     #[error("unsafe archive entry path: {entry}")]
     UnsafeArchiveEntry { entry: String },
-    #[error(
-        "ZIP filenames have invalid Unicode metadata or no consistent UTF-8 or CP932 encoding"
-    )]
+    #[error("ZIP filenames have invalid Unicode metadata or no consistent UTF-8 or CP932 encoding")]
     InvalidZipEntryEncoding,
     #[error("archive extraction target already exists: {path}")]
     TargetAlreadyExists { path: PathBuf },
@@ -323,7 +320,7 @@ fn extract_single_zip_inner(
         let mut entry = zip.by_index(index)?;
         let entry_name = zip_entry_name(
             entry.name_raw(),
-            entry.get_metadata().is_utf8 || unmarked_utf8,
+            zip_names::is_utf8_flagged(entry.flags().as_u16()) || unmarked_utf8,
         )?;
         let entry_path = safe_archive_entry_path(staging_dir, &entry_name)?;
 

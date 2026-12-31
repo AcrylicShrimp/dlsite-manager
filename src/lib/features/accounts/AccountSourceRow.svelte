@@ -1,10 +1,10 @@
 <script lang="ts">
-  import Button from "$lib/components/workspace/Button.svelte";
-  import type { Account, JobSnapshot } from "$lib/model/types";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import type { Account, JobSnapshot } from "#lib/model/types";
   import {
     accountSessionLabel,
     accountLastSyncLabel,
-  } from "$lib/utils/accounts";
+  } from "#lib/utils/accounts";
 
   type AccountStatusTone =
     "synced" | "syncing" | "failed" | "warning" | "disabled" | "idle";

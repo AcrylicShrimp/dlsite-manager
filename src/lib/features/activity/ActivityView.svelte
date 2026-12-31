@@ -1,24 +1,24 @@
 <script lang="ts">
   import JobDetails from "./JobDetails.svelte";
-  import PageHeader from "$lib/components/workspace/PageHeader.svelte";
-  import PageToolbar from "$lib/components/workspace/PageToolbar.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Choices from "$lib/components/workspace/ChoiceGroup.svelte";
-  import Search from "$lib/components/workspace/SearchField.svelte";
-  import Row from "$lib/components/workspace/ListRow.svelte";
-  import Modal from "$lib/components/workspace/Modal.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
+  import PageHeader from "#lib/components/workspace/PageHeader.svelte";
+  import PageToolbar from "#lib/components/workspace/PageToolbar.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Choices from "#lib/components/workspace/ChoiceGroup.svelte";
+  import Search from "#lib/components/workspace/SearchField.svelte";
+  import Row from "#lib/components/workspace/ListRow.svelte";
+  import Modal from "#lib/components/workspace/Modal.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
   import {
     isActiveJob,
     isDownloadQueueJob,
     jobLabel,
     auditDetail,
     auditOutcomeLabel,
-  } from "$lib/utils/jobs";
-  import { shortDate } from "$lib/utils/format";
-  import type { AuditEvent, JobSnapshot } from "$lib/model/types";
+  } from "#lib/utils/jobs";
+  import { shortDate } from "#lib/utils/format";
+  import type { AuditEvent, JobSnapshot } from "#lib/model/types";
   import DiagnosticsPanel from "./DiagnosticsPanel.svelte";
-  import type { DiagnosticTarget } from "$lib/utils/diagnostic-message";
+  import type { DiagnosticTarget } from "#lib/utils/diagnostic-message";
 
   let {
     tab = $bindable("history"),

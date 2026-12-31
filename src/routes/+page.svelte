@@ -1,45 +1,45 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { installDiagnosticHandlers } from "$lib/api/diagnostics";
-  import * as native from "$lib/api/native";
-  import * as commands from "$lib/api/tauri";
-  import AppShell from "$lib/components/AppShell.svelte";
-  import BulkDownloadDialogView from "$lib/components/BulkDownloadDialog.svelte";
-  import ConfirmationDialogView from "$lib/components/ConfirmationDialog.svelte";
-  import ToastStack from "$lib/components/ToastStack.svelte";
-  import { JobController } from "$lib/controllers/job-controller.svelte";
+  import { installDiagnosticHandlers } from "#lib/api/diagnostics";
+  import * as native from "#lib/api/native";
+  import * as commands from "#lib/api/tauri";
+  import AppShell from "#lib/components/AppShell.svelte";
+  import BulkDownloadDialogView from "#lib/components/BulkDownloadDialog.svelte";
+  import ConfirmationDialogView from "#lib/components/ConfirmationDialog.svelte";
+  import ToastStack from "#lib/components/ToastStack.svelte";
+  import { JobController } from "#lib/controllers/job-controller.svelte";
   import {
     LibraryQueryController,
     RequestGeneration,
-  } from "$lib/controllers/library-query-controller";
-  import AccountsView from "$lib/features/accounts/AccountsView.svelte";
-  import ActivityView from "$lib/features/activity/ActivityView.svelte";
-  import ActivityOperationDialog from "$lib/features/activity/ActivityOperationDialog.svelte";
-  import { hasOpenModal } from "$lib/components/workspace/modal-stack";
-  import type { DiagnosticTarget } from "$lib/utils/diagnostic-message";
-  import DownloadsView from "$lib/features/downloads/DownloadsView.svelte";
-  import LibraryView from "$lib/features/library/LibraryView.svelte";
-  import ProductDetailDialog from "$lib/features/library/ProductDetailDialog.svelte";
-  import ProductImagePreviewView from "$lib/features/library/ProductImagePreview.svelte";
-  import SettingsView from "$lib/features/settings/SettingsView.svelte";
+  } from "#lib/controllers/library-query-controller";
+  import AccountsView from "#lib/features/accounts/AccountsView.svelte";
+  import ActivityView from "#lib/features/activity/ActivityView.svelte";
+  import ActivityOperationDialog from "#lib/features/activity/ActivityOperationDialog.svelte";
+  import { hasOpenModal } from "#lib/components/workspace/modal-stack";
+  import type { DiagnosticTarget } from "#lib/utils/diagnostic-message";
+  import DownloadsView from "#lib/features/downloads/DownloadsView.svelte";
+  import LibraryView from "#lib/features/library/LibraryView.svelte";
+  import ProductDetailDialog from "#lib/features/library/ProductDetailDialog.svelte";
+  import ProductImagePreviewView from "#lib/features/library/ProductImagePreview.svelte";
+  import SettingsView from "#lib/features/settings/SettingsView.svelte";
   import {
     DEFAULT_LANGUAGE_PRIORITY,
     DLSITE_URL,
     GITHUB_URL,
-  } from "$lib/model/constants";
+  } from "#lib/model/constants";
   import {
     buildLanguagePriority,
     languagePriorityPatch,
     mergeLanguageDiscovery,
     moveLanguagePriority,
     sameLanguagePriority,
-  } from "$lib/utils/name-language-priority";
+  } from "#lib/utils/name-language-priority";
   import {
     errorMessage,
     formatBytes,
     shortDate,
     valueOrNull,
-  } from "$lib/utils/format";
+  } from "#lib/utils/format";
   import {
     activeJobDetail,
     isActiveJob,
@@ -51,8 +51,8 @@
     jobOutputString,
     jobWorkId,
     metadataNumber,
-  } from "$lib/utils/jobs";
-  import { ageTooltip, creditTextForKind } from "$lib/utils/products";
+  } from "#lib/utils/jobs";
+  import { ageTooltip, creditTextForKind } from "#lib/utils/products";
   import type {
     Account,
     AppInfo,
@@ -73,7 +73,7 @@
     Toast,
     ToastKind,
     View,
-  } from "$lib/model/types";
+  } from "#lib/model/types";
 
   const PRODUCT_PAGE_SIZE = 100;
 

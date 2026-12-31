@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount } from "svelte";
-  import type { View } from "$lib/model/types";
+  import type { View } from "#lib/model/types";
   import { views, scenarios, type Scenario } from "../fixtures/redesign";
   import CurrentWorkspace from "./CurrentWorkspace.svelte";
   import DraftWorkspace from "./DraftWorkspace.svelte";

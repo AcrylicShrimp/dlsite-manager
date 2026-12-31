@@ -1,6 +1,6 @@
 <script lang="ts">
-  import BulkDownloadDialogView from "$lib/components/BulkDownloadDialog.svelte";
-  import type { BulkDownloadDialog } from "$lib/model/types";
+  import BulkDownloadDialogView from "#lib/components/BulkDownloadDialog.svelte";
+  import type { BulkDownloadDialog } from "#lib/model/types";
 
   let {
     kind = "confirm",

@@ -4,8 +4,8 @@ import type {
   BulkFailedWork,
   BulkSucceededWork,
   JobSnapshot,
-} from "$lib/model/types";
-import { formatBytes, shortDate } from "$lib/utils/format";
+} from "#lib/model/types";
+import { formatBytes, shortDate } from "#lib/utils/format";
 
 export function upsertJob(currentJobs: JobSnapshot[], job: JobSnapshot) {
   const index = currentJobs.findIndex((item) => item.id === job.id);

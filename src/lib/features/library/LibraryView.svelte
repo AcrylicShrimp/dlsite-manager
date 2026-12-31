@@ -1,11 +1,11 @@
 <script lang="ts">
-  import UiButton from "$lib/components/ui/Button.svelte";
+  import UiButton from "#lib/components/ui/Button.svelte";
   import type {
     Account,
     Product,
     ProductFilterFacets,
     JobSnapshot,
-  } from "$lib/model/types";
+  } from "#lib/model/types";
   import LibraryControls from "./LibraryControls.svelte";
   import LibraryFilters from "./LibraryFilters.svelte";
   import ProductCard from "./ProductCard.svelte";

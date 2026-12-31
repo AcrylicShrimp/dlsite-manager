@@ -1,6 +1,6 @@
 use crate::{AuditEvent, AuditLogger};
 use serde::Serialize;
-use serde_json::{json, Value};
+use serde_json::{Value, json};
 use std::{collections::BTreeMap, ffi::OsString, path::Path};
 
 pub const ENVIRONMENT_KEYS: &[&str] = &[

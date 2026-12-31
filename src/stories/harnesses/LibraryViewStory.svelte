@@ -1,6 +1,6 @@
 <script lang="ts">
-  import LibraryView from "$lib/features/library/LibraryView.svelte";
-  import type { Account, Product, ProductCreditField } from "$lib/model/types";
+  import LibraryView from "#lib/features/library/LibraryView.svelte";
+  import type { Account, Product, ProductCreditField } from "#lib/model/types";
 
   let {
     viewState = "populated",

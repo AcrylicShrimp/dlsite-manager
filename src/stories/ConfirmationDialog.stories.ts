@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from "@storybook/sveltekit";
 import { fn } from "storybook/test";
-import ConfirmationDialog from "$lib/components/ConfirmationDialog.svelte";
+import ConfirmationDialog from "#lib/components/ConfirmationDialog.svelte";
 
 const meta = {
   title: "Feedback/Confirmation Dialog",

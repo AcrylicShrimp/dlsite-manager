@@ -15,7 +15,7 @@ use dm_storage::{
     Storage, StorageError, SyncCancellation, SyncFailure, WorkDownloadState, WorkDownloadStatus,
     WorkDownloadUpdate,
 };
-use serde_json::{json, Map, Value};
+use serde_json::{Map, Value, json};
 use std::{
     collections::{BTreeMap, BTreeSet, HashMap},
     path::{Path, PathBuf},
@@ -716,34 +716,33 @@ impl Library {
             if state.staging_path.as_deref() != Some(&installation.record.staging_path) {
                 // Keep intent until the row durably tracks restored staging. Only deletion
                 // may remove a different staging path before replacing its reference.
-                if let Some(previous) = state.staging_path.as_deref().map(Path::new) {
-                    if previous.try_exists()? {
-                        let previous =
-                            finalization::checked_child(&previous.canonicalize()?, roots)?;
-                        let staging = Path::new(&installation.record.staging_path);
-                        if previous != staging {
-                            if !remove_previous_staging {
-                                return Err(installation.required(&format!(
+                if let Some(previous) = state.staging_path.as_deref().map(Path::new)
+                    && previous.try_exists()?
+                {
+                    let previous = finalization::checked_child(&previous.canonicalize()?, roots)?;
+                    let staging = Path::new(&installation.record.staging_path);
+                    if previous != staging {
+                        if !remove_previous_staging {
+                            return Err(installation.required(&format!(
                                     "previous staging still exists at {}; deletion with root authority is required",
                                     previous.display()
                                 )));
-                            }
-                            for path in [
-                                Some(staging),
-                                Some(Path::new(&installation.record.final_path)),
-                                Some(Path::new(&installation.record.temporary_path)),
-                                installation.record.old_path.as_deref().map(Path::new),
-                            ]
-                            .into_iter()
-                            .flatten()
-                            {
-                                if previous.starts_with(path) || path.starts_with(&previous) {
-                                    return Err(installation
-                                        .required("previous staging overlaps recovery material"));
-                                }
-                            }
-                            remove_existing_download_path(&previous, roots).await?;
                         }
+                        for path in [
+                            Some(staging),
+                            Some(Path::new(&installation.record.final_path)),
+                            Some(Path::new(&installation.record.temporary_path)),
+                            installation.record.old_path.as_deref().map(Path::new),
+                        ]
+                        .into_iter()
+                        .flatten()
+                        {
+                            if previous.starts_with(path) || path.starts_with(&previous) {
+                                return Err(installation
+                                    .required("previous staging overlaps recovery material"));
+                            }
+                        }
+                        remove_existing_download_path(&previous, roots).await?;
                     }
                 }
                 self.save_download_staging(
@@ -1550,10 +1549,10 @@ impl Library {
                     continue;
                 }
 
-                if let Some(allowed_work_ids) = &allowed_work_ids {
-                    if !allowed_work_ids.contains(product.work_id.as_str()) {
-                        continue;
-                    }
+                if let Some(allowed_work_ids) = &allowed_work_ids
+                    && !allowed_work_ids.contains(product.work_id.as_str())
+                {
+                    continue;
                 }
 
                 work_ids.push(BulkWorkDownloadSelectionItem {
@@ -1730,13 +1729,15 @@ impl Library {
         } else if previous.staging_path.as_deref() != staging_dir.to_str() {
             // Track operational staging before any transfer writes, without changing
             // the usable content's status, paths, bytes, policy, errors, or timestamps.
-            if let Some(path) = previous.staging_path.as_deref().map(Path::new) {
-                if path.try_exists()? && path.canonicalize()? != staging_dir {
-                    return Err(LibraryError::RecoveryRequired(format!(
-                        "previous staging still exists at {}; retain it before starting staging at {}",
-                        path.display(), staging_dir.display()
-                    )));
-                }
+            if let Some(path) = previous.staging_path.as_deref().map(Path::new)
+                && path.try_exists()?
+                && path.canonicalize()? != staging_dir
+            {
+                return Err(LibraryError::RecoveryRequired(format!(
+                    "previous staging still exists at {}; retain it before starting staging at {}",
+                    path.display(),
+                    staging_dir.display()
+                )));
             }
             self.save_download_staging(request.work_id, &previous, staging_dir)
                 .await?;
@@ -1855,7 +1856,7 @@ impl Library {
                     return Err(installation.required(&format!(
                         "{}; commit outcome unavailable",
                         error.support_message()
-                    )))
+                    )));
                 }
             }
         }
@@ -2733,11 +2734,7 @@ fn localized_unspecified_json(value: &str) -> Result<String> {
 fn non_empty_trimmed(value: &str) -> Option<&str> {
     let value = value.trim();
 
-    if value.is_empty() {
-        None
-    } else {
-        Some(value)
-    }
+    if value.is_empty() { None } else { Some(value) }
 }
 
 fn public_work_age_category(work: &PublicWork) -> Option<String> {
@@ -3220,8 +3217,8 @@ mod tests {
     use dm_storage::{ProductSort, SyncRunStatus, WorkDownloadStatus};
     use std::{
         sync::{
-            atomic::{AtomicBool, Ordering},
             Mutex,
+            atomic::{AtomicBool, Ordering},
         },
         time::{Duration, SystemTime, UNIX_EPOCH},
     };
@@ -3262,9 +3259,11 @@ mod tests {
         let details = error.support_details();
 
         assert_eq!(error.failure_code(), "api");
-        assert!(error
-            .support_message()
-            .contains("unknown download redirect for RJ123456"));
+        assert!(
+            error
+                .support_message()
+                .contains("unknown download redirect for RJ123456")
+        );
         assert_eq!(details["failureKind"], "api");
         assert_eq!(details["apiErrorKind"], "download_unknown_redirect");
         assert_eq!(details["workId"], "RJ123456");
@@ -3283,9 +3282,11 @@ mod tests {
         let details = error.support_details();
 
         assert_eq!(error.failure_code(), "download");
-        assert!(error
-            .support_message()
-            .contains("DLsite session is not authorized"));
+        assert!(
+            error
+                .support_message()
+                .contains("DLsite session is not authorized")
+        );
         assert_eq!(details["failureKind"], "api");
         assert_eq!(details["downloadErrorKind"], "api");
         assert_eq!(details["apiErrorKind"], "not_authorized");
@@ -4170,9 +4171,11 @@ mod tests {
         assert_eq!(report.file_count, 1);
         assert_eq!(report.download_state.status, WorkDownloadStatus::Downloaded);
         assert!(library_root.join("RJ000001/RJ000001.txt").exists());
-        assert!(!library_root
-            .join(format!("RJ000001/{SERIAL_INFORMATION_FILE_NAME}"))
-            .exists());
+        assert!(
+            !library_root
+                .join(format!("RJ000001/{SERIAL_INFORMATION_FILE_NAME}"))
+                .exists()
+        );
         assert!(!download_root.join("RJ000001").exists());
         assert_eq!(product.download.status, WorkDownloadStatus::Downloaded);
         assert_eq!(
@@ -4625,11 +4628,13 @@ mod tests {
             hidden_only: true,
             ..Default::default()
         };
-        assert!(library
-            .select_bulk_candidates(&hidden, false)
-            .await?
-            .work_ids
-            .is_empty());
+        assert!(
+            library
+                .select_bulk_candidates(&hidden, false)
+                .await?
+                .work_ids
+                .is_empty()
+        );
         let preview = library
             .preview_download_products_with_source(
                 BulkWorkDownloadPreviewRequest {
@@ -4713,10 +4718,11 @@ mod tests {
         assert_eq!(report.succeeded_count, 1);
         assert_eq!(report.failed_count, 0);
         assert!(library_root.join("RJ000002/RJ000001.txt").exists());
-        assert!(page
-            .products
-            .iter()
-            .all(|product| product.download.status == WorkDownloadStatus::Downloaded));
+        assert!(
+            page.products
+                .iter()
+                .all(|product| product.download.status == WorkDownloadStatus::Downloaded)
+        );
         assert!(matches!(
             events.first(),
             Some(BulkWorkDownloadProgress::Selecting)
@@ -5078,9 +5084,11 @@ mod tests {
             })
             .await
             .expect("authentication must observe cancellation");
-            assert!(result
-                .expect_err("pending request must cancel")
-                .is_cancelled());
+            assert!(
+                result
+                    .expect_err("pending request must cancel")
+                    .is_cancelled()
+            );
             assert!(library.login_lock(&account.id).try_lock().is_ok());
 
             if matches!(phase, "restore" | "validate") {
@@ -5183,17 +5191,19 @@ mod tests {
             b"old bytes!"
         );
         assert!(staging_root.join("RJ000001/RJ000001.txt").is_file());
-        assert!(library
-            .storage
-            .download_finalization("RJ000001")
-            .await?
-            .is_none());
+        assert!(
+            library
+                .storage
+                .download_finalization("RJ000001")
+                .await?
+                .is_none()
+        );
         Ok(())
     }
 
     #[tokio::test]
-    async fn replacement_prompt_cancel_preserves_download_and_concurrent_consumers_share_login(
-    ) -> Result<()> {
+    async fn replacement_prompt_cancel_preserves_download_and_concurrent_consumers_share_login()
+    -> Result<()> {
         let library = migrated_library().await?;
         add_test_account(&library).await?;
         library
@@ -5303,8 +5313,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn manual_replacement_interrupted_before_intent_tracks_staging_for_later_delete(
-    ) -> Result<()> {
+    async fn manual_replacement_interrupted_before_intent_tracks_staging_for_later_delete()
+    -> Result<()> {
         struct InterruptedTransfer {
             cancel: bool,
         }
@@ -5377,11 +5387,13 @@ mod tests {
                 .await
                 .unwrap_err();
             assert_eq!(error.is_cancelled(), cancel);
-            assert!(library
-                .storage
-                .download_finalization("RJ000001")
-                .await?
-                .is_none());
+            assert!(
+                library
+                    .storage
+                    .download_finalization("RJ000001")
+                    .await?
+                    .is_none()
+            );
             assert_eq!(std::fs::read(old.join("content"))?, b"manual old");
             let staging = staging_root.join("RJ000001").canonicalize()?;
             previous.staging_path = Some(staging.to_string_lossy().into_owned());
@@ -5483,10 +5495,12 @@ mod tests {
         let library = migrated_library().await?;
         let account = add_test_account(&library).await?;
         let prompt = Prompt::default();
-        assert!(library
-            .authenticate_account(&account, Some(&prompt), None, &Offline)
-            .await
-            .is_err());
+        assert!(
+            library
+                .authenticate_account(&account, Some(&prompt), None, &Offline)
+                .await
+                .is_err()
+        );
         assert!(library.has_session(&account)?);
         assert_eq!(prompt.calls.load(Ordering::SeqCst), 0);
         Ok(())

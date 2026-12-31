@@ -1,6 +1,6 @@
 <script lang="ts">
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
   let {
     value = $bindable(""),
     label,

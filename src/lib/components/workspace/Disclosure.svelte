@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
   let {
     title,
     children,

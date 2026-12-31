@@ -1,7 +1,7 @@
 <script lang="ts">
   import { runningDownloadJob } from "../fixtures/jobs";
-  import ProductCard from "$lib/features/library/ProductCard.svelte";
-  import type { Product, ProductCreditField } from "$lib/model/types";
+  import ProductCard from "#lib/features/library/ProductCard.svelte";
+  import type { Product, ProductCreditField } from "#lib/model/types";
 
   let {
     product,

@@ -1,10 +1,10 @@
-import { creditFieldDefinitions, productTypeCodeDetails } from "$lib/model/constants";
+import { creditFieldDefinitions, productTypeCodeDetails } from "#lib/model/constants";
 import type {
   Product,
   ProductCreditField,
   ProductCreditGroup,
   ProductTypeInfo,
-} from "$lib/model/types";
+} from "#lib/model/types";
 
 export function productType(product: Product): ProductTypeInfo {
   return productTypeFromCode(product.workType);

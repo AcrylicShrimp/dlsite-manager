@@ -1,10 +1,10 @@
 <script lang="ts">
-  import { isDownloadQueueJob } from "$lib/utils/jobs";
+  import { isDownloadQueueJob } from "#lib/utils/jobs";
   import { onMount } from "svelte";
   import { mockIPC, clearMocks } from "@tauri-apps/api/mocks";
-  import AppShell from "$lib/components/AppShell.svelte";
-  import ProductDetailDialog from "$lib/features/library/ProductDetailDialog.svelte";
-  import ProductImagePreview from "$lib/features/library/ProductImagePreview.svelte";
+  import AppShell from "#lib/components/AppShell.svelte";
+  import ProductDetailDialog from "#lib/features/library/ProductDetailDialog.svelte";
+  import ProductImagePreview from "#lib/features/library/ProductImagePreview.svelte";
   import {
     emptyFilters,
     queryProducts,
@@ -14,12 +14,12 @@
     makeDetail,
     parseTags,
   } from "./library-preview";
-  import LibraryView from "$lib/features/library/LibraryView.svelte";
-  import DownloadsView from "$lib/features/downloads/DownloadsView.svelte";
-  import ActivityView from "$lib/features/activity/ActivityView.svelte";
-  import AccountsView from "$lib/features/accounts/AccountsView.svelte";
-  import SettingsView from "$lib/features/settings/SettingsView.svelte";
-  import type { View, Account, Product } from "$lib/model/types";
+  import LibraryView from "#lib/features/library/LibraryView.svelte";
+  import DownloadsView from "#lib/features/downloads/DownloadsView.svelte";
+  import ActivityView from "#lib/features/activity/ActivityView.svelte";
+  import AccountsView from "#lib/features/accounts/AccountsView.svelte";
+  import SettingsView from "#lib/features/settings/SettingsView.svelte";
+  import type { View, Account, Product } from "#lib/model/types";
   import {
     makeFixture,
     isActive,

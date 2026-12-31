@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Button from "$lib/components/workspace/Button.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
   import type { Snippet } from "svelte";
 
   type ButtonType = "button" | "submit" | "reset";

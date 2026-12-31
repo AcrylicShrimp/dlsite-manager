@@ -1,8 +1,8 @@
 <script lang="ts">
-  import type { ProductImagePreview } from "$lib/model/types";
-  import Modal from "$lib/components/workspace/Modal.svelte";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
+  import type { ProductImagePreview } from "#lib/model/types";
+  import Modal from "#lib/components/workspace/Modal.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
   let {
     preview,
     onClose,

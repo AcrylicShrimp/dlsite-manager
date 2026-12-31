@@ -1,7 +1,7 @@
 <script lang="ts">
-  import type { AuditEvent } from "$lib/model/types";
-  import { shortDate } from "$lib/utils/format";
-  import { auditDetail, auditOutcomeLabel } from "$lib/utils/jobs";
+  import type { AuditEvent } from "#lib/model/types";
+  import { shortDate } from "#lib/utils/format";
+  import { auditDetail, auditOutcomeLabel } from "#lib/utils/jobs";
 
   let {
     events = [],

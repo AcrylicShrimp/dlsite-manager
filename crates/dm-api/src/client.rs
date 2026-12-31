@@ -1,17 +1,17 @@
 use crate::{
-    raw::RawResponse, ContentCount, ContentQuery, DmApiError, DownloadByteRange, DownloadFile,
-    DownloadFileKind, DownloadPlan, DownloadResolution, DownloadStreamRequest,
+    ContentCount, ContentQuery, DEFAULT_WORKS_BATCH_LIMIT, DmApiError, DownloadByteRange,
+    DownloadFile, DownloadFileKind, DownloadPlan, DownloadResolution, DownloadStreamRequest,
     DownloadUnavailableReason, PublicWork, Purchase, Result, SerialDownloadPage, SerialNumber,
     SessionSnapshot, SessionStatus, SplitDownloadPage, SplitDownloadPart, Work, WorkId,
-    WorksResponse, DEFAULT_WORKS_BATCH_LIMIT,
+    WorksResponse, raw::RawResponse,
 };
 use bytes::Bytes;
 use cookie_store::CookieStore;
 use futures_core::Stream;
 use reqwest::{
-    header::{HeaderMap, HeaderValue, CONTENT_TYPE, LOCATION, RANGE},
-    redirect::Policy,
     Client, Response, StatusCode,
+    header::{CONTENT_TYPE, HeaderMap, HeaderValue, LOCATION, RANGE},
+    redirect::Policy,
 };
 use reqwest_cookie_store::CookieStoreMutex;
 use serde::de::DeserializeOwned;
@@ -87,12 +87,12 @@ impl DiagnosticRequest for reqwest::RequestBuilder {
                         failureKind = "transport",
                         "HTTP transport failed"
                     );
-                    if error.is_connect() {
-                        if let Some(retry) = retry_builder {
-                            next = Some(retry);
-                            tokio::time::sleep(CONNECT_RETRY_DELAY).await;
-                            continue;
-                        }
+                    if error.is_connect()
+                        && let Some(retry) = retry_builder
+                    {
+                        next = Some(retry);
+                        tokio::time::sleep(CONNECT_RETRY_DELAY).await;
+                        continue;
                     }
                     return Err(error);
                 }

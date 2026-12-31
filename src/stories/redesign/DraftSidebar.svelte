@@ -1,10 +1,10 @@
 <script lang="ts">
-  import type { JobSnapshot, View } from "$lib/model/types";
+  import type { JobSnapshot, View } from "#lib/model/types";
   import { views, labels, progress } from "../fixtures/redesign";
-  import Button from "$lib/components/workspace/Button.svelte";
-  import AppMark from "$lib/components/workspace/AppMark.svelte";
-  import Icon from "$lib/components/workspace/Icon.svelte";
-  import Progress from "$lib/components/workspace/Progress.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import AppMark from "#lib/components/workspace/AppMark.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
+  import Progress from "#lib/components/workspace/Progress.svelte";
   let {
     view,
     running,

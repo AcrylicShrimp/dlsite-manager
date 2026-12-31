@@ -2,8 +2,8 @@
 mod session;
 use dm_api::{DlsiteClient, DlsiteClientConfig, WorkId};
 use dm_download::{
-    download_work_files, probe_download_file_metadata, CancellationToken, DownloadJobRequest,
-    DownloadPhase, UnpackPolicy,
+    CancellationToken, DownloadJobRequest, DownloadPhase, UnpackPolicy, download_work_files,
+    probe_download_file_metadata,
 };
 use std::{
     env,
@@ -235,19 +235,7 @@ fn load_dotenv() {
 }
 
 fn load_dotenv_file(path: &Path) {
-    let Ok(iter) = dotenvy::from_path_iter(path) else {
-        return;
-    };
-
-    for item in iter.flatten() {
-        let (key, value) = item;
-
-        if value.trim().is_empty() || env::var_os(&key).is_some() {
-            continue;
-        }
-
-        env::set_var(key, value);
-    }
+    let _ = dotenvy::from_path(path);
 }
 
 fn default_target_root() -> PathBuf {

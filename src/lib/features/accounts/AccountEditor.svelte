@@ -1,8 +1,8 @@
 <script lang="ts">
-  import Button from "$lib/components/workspace/Button.svelte";
-  import Field from "$lib/components/ui/Field.svelte";
-  import TextInput from "$lib/components/ui/TextInput.svelte";
-  import FormActions from "$lib/components/workspace/FormActions.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
+  import Field from "#lib/components/ui/Field.svelte";
+  import TextInput from "#lib/components/ui/TextInput.svelte";
+  import FormActions from "#lib/components/workspace/FormActions.svelte";
 
   let {
     editing = false,

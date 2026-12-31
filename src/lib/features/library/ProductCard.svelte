@@ -1,9 +1,9 @@
 <script lang="ts">
-  import Icon from "$lib/components/workspace/Icon.svelte";
+  import Icon from "#lib/components/workspace/Icon.svelte";
   import ProductActionMenu from "./ProductActionMenu.svelte";
-  import Badges from "$lib/components/workspace/WorkBadges.svelte";
-  import { jobLabel } from "$lib/utils/jobs";
-  import type { Product, JobSnapshot } from "$lib/model/types";
+  import Badges from "#lib/components/workspace/WorkBadges.svelte";
+  import { jobLabel } from "#lib/utils/jobs";
+  import type { Product, JobSnapshot } from "#lib/model/types";
   let {
     product,
     hiddenOnly = false,

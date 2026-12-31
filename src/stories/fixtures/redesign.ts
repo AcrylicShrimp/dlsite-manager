@@ -1,5 +1,5 @@
-import type { AuditEvent, JobSnapshot, Product, View } from "$lib/model/types";
-import { downloadQueueProgressPercent } from "$lib/utils/jobs";
+import type { AuditEvent, JobSnapshot, Product, View } from "#lib/model/types";
+import { downloadQueueProgressPercent } from "#lib/utils/jobs";
 import {
   primaryAccount,
   syncingAccount,

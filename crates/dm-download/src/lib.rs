@@ -10,14 +10,14 @@ use std::{
     path::{Component, Path, PathBuf},
     pin::Pin,
     sync::{
-        atomic::{AtomicBool, Ordering},
         Arc,
+        atomic::{AtomicBool, Ordering},
     },
 };
 use tokio::{
     fs::{self, OpenOptions},
     io::AsyncWriteExt,
-    time::{sleep, Duration},
+    time::{Duration, sleep},
 };
 use url::Url;
 
@@ -518,11 +518,11 @@ where
 
     let mut resumed_from = file_size_if_exists(&staging_path).await?;
 
-    if let Some(expected_size) = request.expected_size {
-        if resumed_from > expected_size {
-            fs::remove_file(&staging_path).await?;
-            resumed_from = 0;
-        }
+    if let Some(expected_size) = request.expected_size
+        && resumed_from > expected_size
+    {
+        fs::remove_file(&staging_path).await?;
+        resumed_from = 0;
     }
 
     let mut bytes_written = resumed_from;
@@ -587,13 +587,13 @@ where
 
             let next_bytes_written = bytes_written + chunk.len() as u64;
 
-            if let Some(expected) = request.expected_size {
-                if next_bytes_written > expected {
-                    return Err(DownloadError::SizeExceeded {
-                        expected,
-                        actual: next_bytes_written,
-                    });
-                }
+            if let Some(expected) = request.expected_size
+                && next_bytes_written > expected
+            {
+                return Err(DownloadError::SizeExceeded {
+                    expected,
+                    actual: next_bytes_written,
+                });
             }
 
             file.write_all(&chunk).await?;
@@ -608,18 +608,18 @@ where
             });
         }
 
-        if let Some(expected) = request.expected_size {
-            if bytes_written < expected {
-                if retries < request.max_retries {
-                    retries += 1;
-                    continue;
-                }
-
-                return Err(DownloadError::IncompleteDownload {
-                    expected,
-                    actual: bytes_written,
-                });
+        if let Some(expected) = request.expected_size
+            && bytes_written < expected
+        {
+            if retries < request.max_retries {
+                retries += 1;
+                continue;
             }
+
+            return Err(DownloadError::IncompleteDownload {
+                expected,
+                actual: bytes_written,
+            });
         }
 
         break;
