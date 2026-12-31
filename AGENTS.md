@@ -1,184 +1,172 @@
-# AGENTS.md
+# Repository Agent Rules
 
-Behavioral and project guidelines for AI coding agents working on this repository.
+## Workspace & Language
 
-These instructions are intentionally strict. This project is expected to be developed by repeated AI-agent sessions, so preserving context, design intent, and work history is part of the implementation work.
+- Configure the repository root as a virtual Cargo workspace (`resolver = "3"`, `edition = "2024"`, always targeting the latest Rust `stable` toolchain with no pinned MSRV).
+- Place all first-party Rust domain crates under `crates/dm-*`. Keep the Tauri desktop adapter in `src-tauri/` and the SvelteKit/TypeScript frontend in `src/`.
+- Declare shared dependency versions centrally under `[workspace.dependencies]` in the root `Cargo.toml` and inherit them with `workspace = true` in member crates.
+- Enforce `[workspace.lints.rust]` `unsafe_code = "forbid"` across the workspace.
+- Write all repository code, comments, documentation, and commit messages in English. Converse with the user in Korean.
 
-## 1. Think Before Coding
+## Architecture Boundaries
 
-Do not assume silently. Do not hide confusion.
+Keep business logic out of the GUI adapter layer:
 
-Before implementing:
+- `crates/dm-*` owns core domain logic: DLsite API (`dm-api`), archive extraction (`dm-archive`), diagnostic logging and privacy sanitization (`dm-audit`), credential storage (`dm-credentials`), downloads (`dm-download`), background jobs (`dm-jobs`), library management (`dm-library`), and SQLite persistence (`dm-storage`).
+- `src-tauri/` is a thin adapter between the frontend and Rust core. Tauri command handlers should validate inputs, manage command/operation context and job lifecycle, call core services, emit progress/events, and translate results or errors into UI DTOs. Never place archive extraction, metadata parsing, storage queries, or library business logic directly inside Tauri handlers.
+- `src/` handles UI, presentation state, user interaction, and a shared IPC/plugin error boundary.
+- Long-running operations run through `dm-jobs` with progress reporting, cancellation, and structured errors.
 
-- State your assumptions when the task is ambiguous.
-- If multiple interpretations exist, surface them before choosing.
-- Prefer the simplest design that satisfies the requirement.
-- Push back when a requested change would add avoidable complexity.
-- Do not rewrite unrelated code.
-- Do not preserve legacy structure merely because it already exists.
+## Rust & Frontend Workflow
 
-For trivial edits, use judgment and proceed directly.
+- Use `cargo clippy --workspace --all-targets -- -D warnings` instead of `cargo check` for Rust validation.
+- Before adding or bumping a Rust crate, run `cargo search <crate>` to verify the latest available version.
+- When specifying crate versions in `Cargo.toml`:
+  - If the crate is `>= 1.0.0`, specify only the major version.
+  - If the crate is `< 1.0.0`, specify only the major and minor version.
+- Use the modern Rust module layout:
+  - prefer `foo.rs` with sibling files under `foo/`
+  - do not add `mod.rs`
+- Frontend tooling uses `pnpm` with SvelteKit, TypeScript, Tailwind CSS, and Vitest (`pnpm check`, `pnpm test`, `pnpm build`).
 
-## 2. Read Project Notes First
+## Implementation Philosophy
 
-Before making non-trivial changes, inspect the `docs/` directory.
+This codebase prefers hard cutovers and structural simplicity over incremental migration.
 
-At minimum, check these files if they exist:
+When implementing changes, follow these rules:
 
-- `docs/todo.md` — current task list, known gaps, next steps.
-- `docs/design.md` — architecture, design constraints, module boundaries.
-- `docs/decisions.md` — important decisions and their rationale.
-- `docs/work-log.md` — append-only log of previous agent work.
+1. Prefer replacing old paths entirely over preserving backward compatibility (except persisted user data; see **User Data & Database Compatibility** below).
+2. Do not keep legacy code, compatibility shims, adapters, fallbacks, aliases, or dual paths unless explicitly required.
+3. If a new design is chosen, remove the old design completely rather than wiring both together.
+4. Simplicity means fewer moving parts:
+   - fewer layers
+   - fewer abstractions
+   - fewer branches
+   - fewer configuration modes
+   - fewer indirections
+5. Do not introduce abstractions for hypothetical future use.
+6. Local duplication is preferable to premature abstraction when it keeps the design more obvious.
+7. During refactors, temporary breakage is acceptable. Do not preserve bad structure just to keep tests or compilation passing at every intermediate step.
+8. The final result should be a clean end state, not a transitional architecture.
+9. If forced to choose between:
+   - keeping old behavior through extra indirection, or
+   - performing a hard cutover with a smaller and clearer design,
+     choose the hard cutover.
+10. When in doubt, delete more and keep less.
+11. Do not introduce heuristics unless they are truly unavoidable for the problem being solved.
+12. If a heuristic is unavoidable, it must be explicitly justified in the implementation and reported clearly when the task is finished.
 
-If these files do not exist and your task would benefit from them, create them.
+## Explicit Anti-Patterns
 
-Do not rely only on source code structure. This project may contain recent decisions that are documented in `docs/` but not yet fully reflected in code.
+Avoid these unless explicitly requested:
 
-## 3. Keep a Work Log
+- compatibility layers
+- wrapper-on-wrapper structures
+- preserving old and new flows at the same time
+- migration scaffolding left in production code past its grace window
+- feature flags used only to avoid removing old code
+- generic abstractions that are only used once
+- interfaces/traits created without multiple real implementations
+- configuration added to support legacy behavior
+- heuristic behavior where deterministic rules or explicit contracts would work
 
-Every meaningful change must leave a short entry in `docs/work-log.md`.
+## Refactor Rule
 
-The log is not a diary. It is a continuity mechanism for future agents and humans.
+If the existing structure fights the new design, do not bend the new design around the old one.
+Delete the obsolete structure and reshape the code around the new design directly.
 
-Append to the log after completing a coherent unit of work, such as:
+## User Data & Database Compatibility
 
-- scaffolding a new app/module/crate
-- changing architecture
-- adding a feature
-- fixing a bug
-- changing command/API behavior
-- adding or changing tests
-- discovering an important constraint
-- intentionally deferring work
+`dlsite-manager` is a desktop application with real users. Code-level hard cutovers do not authorize breaking or losing persisted user data (SQLite databases, downloaded works, custom tags, hidden-work state, settings, or sessions).
 
-Rules:
+- Keep database schema and persisted-format changes backward compatible for existing users through tested SQLite migrations.
+- When a hard cutover of a database schema or persisted format is genuinely necessary, enforce at least a **one-release grace period**:
+  1. Ship the new schema/format first with an automatic migration path from the old schema/format so existing users upgrade cleanly.
+  2. Remove the old schema/format path only in the following release (or later), after users have had a release window to migrate.
+- Never silently drop or corrupt user data. Any irreversible reset requires explicit maintainer approval and a prominent warning in the release notes.
 
-- Append only. Do not rewrite old log entries unless correcting factual errors.
-- Keep entries concise but specific.
-- Mention files/modules touched when useful.
-- Record failed attempts if they reveal useful constraints.
-- Record commands used for validation, especially tests/builds/lints.
-- If validation was not run, explicitly say why.
+## Security, Privacy, and Diagnostic Logging
 
-## 4. Maintain Design Notes
+- Never log, persist in diagnostic bundles, or expose raw credentials, passwords, session cookies, auth tokens, proxy credentials, or unsanitized user secrets.
+- Route diagnostic logging through `dm-audit` using schema-approved safe fields and privacy redaction (`dm-audit/src/privacy.rs`). Do not dump unfiltered dependency logs or raw sensitive error payloads into support exports.
+- Archive extraction (`dm-archive`) must strictly validate and reject unsafe entry paths (traversal, absolute paths, drive prefixes, or unsafe decoded names) before writing anything to disk.
+- Do not weaken TLS verification, CSP/security boundaries, or updater signature checks.
 
-When a change affects architecture or long-term maintainability, update `docs/design.md` or `docs/decisions.md`.
+## Project Continuity (`docs/`)
 
-Examples of changes that require documentation:
+This project is developed across repeated agent sessions. Preserving design intent and history is part of the work.
 
-- crate/module boundaries
-- Tauri command structure
-- frontend/backend responsibility split
-- job/progress/cancellation model
-- file scanning or extraction pipeline
-- database/storage layout
-- error handling strategy
-- platform-specific behavior
-- security-sensitive file system behavior
+- Before non-trivial changes, inspect relevant files under `docs/`:
+  - `docs/todo.md` — current priorities, known gaps, and next steps.
+  - `docs/designs/` — architecture, storage, IPC, diagnostic, and feature designs.
+  - `docs/work-log.md` — append-only history of previous work.
+  - `docs/releases/` — user-facing release notes.
+- After completing a coherent unit of work, append a concise, factual entry to `docs/work-log.md` (append-only; do not rewrite prior entries unless fixing factual errors). Record files/modules touched, validation commands run, failed attempts that revealed constraints, and any unperformed checks.
+- Update `docs/todo.md` when next steps change, and update or add design notes under `docs/designs/` when architecture, storage layout, IPC/job contracts, or security/platform behavior changes.
+- Keep commits scoped by logical unit (separate mechanical/config changes, dependency updates, and refactors/features).
 
-Do not bury important design rationale only in code comments.
+## Release Process & Release Notes
 
-## 5. Respect the Intended Architecture
+### Writing Release Notes
 
-This project should keep business logic out of the GUI adapter layer.
+Write release notes in `docs/releases/<version>.md`. Use `docs/releases/4.1.0.md` and `docs/releases/4.1.2.md` as style references:
 
-Preferred structure:
+- Use each user-facing feature or fix name as a `##` section heading.
+- Describe concisely, from the user's perspective, what they can do or what changed.
+- Omit implementation details, internal crate/module names, and filler prose.
+- Keep the `## Known issues` section present and current.
+- If upgrading from older versions carries breaking user impact, lead with a `## BREAKING CHANGES` section containing a `> [!WARNING]` block and step-by-step user instructions.
 
-- core logic belongs in a reusable Rust crate
-- CLI behavior belongs in a thin CLI crate
-- Tauri code should be an adapter between frontend and Rust core
-- frontend code should handle UI, state presentation, and user interaction
-- long-running jobs should expose progress, cancellation, and structured errors
+### Versioning, Tagging, and Publishing
 
-Avoid placing archive extraction, scanning, metadata parsing, or library management logic directly inside Tauri command handlers.
+- Bump all three app version files together and keep `Cargo.lock` synchronized:
+  - `src-tauri/tauri.conf.json`
+  - `package.json`
+  - `src-tauri/Cargo.toml`
+  - `Cargo.lock` (root `dlsite-manager` package entry)
+- Keep `main` and `release` branches synchronized before tagging. Tags must match `v<major>.<minor>.<patch>` (stable) or `v<major>.<minor>.<patch>-rc.<n>` (prerelease) and point to a commit reachable from `origin/release` (enforced by `.github/workflows/release.yml`).
+- `.github/workflows/release.yml` builds macOS, Windows, and Linux artifacts, generates `latest.json`, and creates a draft GitHub release (for stable tags) with a placeholder body (`"Automated unsigned build artifacts for dlsite-manager <version>."`).
+- When publishing a release, replacing the placeholder body is mandatory:
+  ```sh
+  gh release edit <tag> --notes-file docs/releases/<version>.md
+  ```
+- Verify all uploaded assets, SHA-256 checksums, updater `.sig` files, `latest.json`, and the published GitHub release body match before announcing.
 
-Tauri command handlers should mostly:
+## Post-Edit Verification
 
-- validate input
-- call core services
-- translate results/errors
-- emit progress/events
-- manage job lifecycle
+After finishing code edits, run the applicable checks:
 
-## 6. Do Not Over-Engineer
+- Rust:
+  - `cargo fmt --all --check`
+  - `cargo clippy --workspace --all-targets -- -D warnings`
+  - `cargo test --locked --workspace`
+- Frontend:
+  - `pnpm check`
+  - `pnpm test`
+  - `pnpm build`
+- **Visual and behavioral verification (required for GUI/app changes)**:
+  - Because `dlsite-manager` is a desktop GUI app, passing tests and builds is not enough.
+  - Launch the actual application (or built app) against an isolated/temporary data profile—never against live accounts or real user databases—and verify that the main screens render properly and affected flows behave as expected.
+  - Capture screenshots or run automated UI/browser verification where available, and report what was exercised along with screenshot paths or observations.
 
-Favor boring, explicit, maintainable code.
+## Reporting Expectations
 
-Avoid:
+When finishing a task, explicitly report:
 
-- speculative abstraction
-- generic frameworks before there are multiple real use cases
-- complex dependency injection
-- hidden global state
-- clever macros
-- large refactors unrelated to the task
-- preserving old compatibility layers unless explicitly required
+1. what old code paths were deleted
+2. what compatibility mechanisms were intentionally not preserved (and any user-data compatibility intentionally retained)
+3. what branching or indirection was removed
+4. why the final structure is simpler
+5. validation performed (including visual/behavioral verification) and any known remaining issues
 
-If a simple direct implementation is enough, use it.
+A change is considered simpler if it reduces one or more of:
 
-### Prefer Hard Cutovers
+- number of concepts
+- number of code paths
+- number of indirections
+- number of public entry points
+- number of configuration options
+- number of types involved in the feature
 
-Prefer hard cutovers and structural simplicity when replacing a design or contract.
-
-- Replace the old path completely. Update callers, tests, fixtures, and documentation together.
-- Remove obsolete implementations. Avoid compatibility shims, aliases, fallback modes, and parallel execution paths unless explicitly required.
-- Temporary breakage during a refactor is acceptable. Finish with one clear implementation and restore normal validation.
-- Choose the smaller design when compatibility would add unnecessary indirection. Explain what became simpler and any compatibility exceptions.
-- A hard cutover does not authorize deleting user data. Preserve unrelated data and confirm irreversible data loss unless already authorized.
-
-## 7. Keep Changes Reviewable
-
-Make changes in coherent steps.
-
-When possible:
-
-- separate mechanical moves from behavior changes
-- separate scaffolding from feature implementation
-- separate formatting from logic changes
-- avoid mixing large refactors with bug fixes
-
-Do not touch unrelated files just to “clean up” while solving another task.
-
-## 8. Validate Changes
-
-After modifying code, run the most relevant validation available.
-
-Prefer, as applicable:
-
-- `cargo test`
-- `cargo check`
-- `cargo clippy`
-- frontend typecheck
-- frontend lint
-- app build
-- targeted unit tests
-- targeted CLI/manual smoke tests
-
-If a command fails, investigate before declaring the task complete.
-
-If validation cannot be run because the project is still being scaffolded or dependencies are missing, record that in `docs/work-log.md`.
-
-## 9. Preserve User Intent
-
-When implementing a user request, distinguish between:
-
-- what the user explicitly asked for
-- what is necessary to make it work
-- what would merely be nice to have
-
-Do the first two. Avoid the third unless it is very small and clearly beneficial.
-
-If the requested task conflicts with existing design notes, stop and explain the conflict before making broad changes.
-
-## 10. Leave the Repository Better Oriented
-
-At the end of a non-trivial task:
-
-- update `docs/todo.md` if the task changes the next steps
-- update `docs/design.md` or `docs/decisions.md` if architecture changed
-- append to `docs/work-log.md`
-- mention validation performed
-- mention known remaining issues
-
-Future agents should be able to resume work by reading `AGENTS.md` and `docs/`.
-
+Do not introduce interfaces/traits unless there are multiple concrete implementations that already exist or are required now.
+Never leave both the old path and the new path alive at the same time unless explicitly required (such as a one-release user-data migration window).
