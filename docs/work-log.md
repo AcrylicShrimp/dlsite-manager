@@ -1624,3 +1624,7 @@
   Cloudflare addresses (104.18.14.9/15.9) in about 0.1s.
 - Validation: cargo fmt --all --check, cargo test --locked --workspace,
   and cargo clippy --locked --workspace --all-targets -- -D warnings passed.
+- Updated `docs/releases/4.1.2.md` with connection fix details (DoH, SOCKS
+  proxy support, richer failure diagnostics) and known issues, and synced the
+  published `v4.1.2` GitHub release body to match. Verified exact body match
+  and `git diff --check`. Documentation only.
