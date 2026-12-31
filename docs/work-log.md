@@ -1628,3 +1628,54 @@
   proxy support, richer failure diagnostics) and known issues, and synced the
   published `v4.1.2` GitHub release body to match. Verified exact body match
   and `git diff --check`. Documentation only.
+
+## 2026-12-31 — AGENTS.md refresh, dependency upgrades, and dead-code cleanup
+
+- Replaced `AGENTS.md` with the hard-cutover / structural-simplicity template
+  adapted for `dlsite-manager`: centralized workspace rules (`edition = "2024"`,
+  `[workspace.dependencies]`, `unsafe_code = "forbid"`), persisted user-data /
+  SQLite compatibility with a one-release migration grace period, security and
+  `dm-audit` privacy rules, release note and `gh release edit --notes-file`
+  publishing procedures, and mandatory GUI visual/behavioral verification.
+- Centralized Rust dependencies under root `[workspace.dependencies]`, switched
+  all workspace crates to `edition = "2024"` with `unsafe_code = "forbid"`, and
+  upgraded Rust and frontend dependencies to latest stable releases:
+  - Rust: `tauri 2.13.1`, `tauri-build 2.8.1`, `tauri-plugin-dialog 2.9.0`,
+    `tauri-plugin-opener 2.7.3`, `tauri-plugin-process 2.4.0`,
+    `tauri-plugin-updater 2.14.1`, `zip 9.10.1` (migrated `dm-archive` EFS UTF-8
+    flag check to `ZipFile::flags()` and `dm-audit` test to `ZipFile::name()`
+    `Result`), `sqlx 0.9.1` (`libsqlite3-sys 0.40.0`), `reqwest 0.13.6`,
+    `tokio 1.55.1`, `serde 1.0.230`, `serde_json 1.0.158`, `url 2.5.9`, etc.
+    Tauri 3.x remains `3.0.0-alpha.*` and was intentionally not adopted.
+    `cargo audit` vulnerabilities dropped from 37 to 0 (4 unmaintained warnings
+    remain in `chrono` and Linux D-Bus transitive crates `zbus_names`/`zvariant`).
+  - Frontend: `@sveltejs/kit 3.7.0` + `@sveltejs/adapter-static 4.0.2` (removed
+    `svelte.config.js`, moved config to `vite.config.js`, migrated `$lib/` to
+    `#lib/` subpath imports, switched `tsconfig.json` to extend `$app/tsconfig`),
+    `storybook` / `@storybook/* 11.1.2`, `typescript 7.1.2` with
+    `@sveltejs/ts-content-mapper 0.2.2`, `svelte 5.64.0`, `vite 8.4.6`,
+    `vitest 5.1.2`, `@tauri-apps/*` 2.x latest, `pnpm 12.31.0`, and
+    `source-map-js >= 1.2.2` override. `pnpm audit` vulnerabilities dropped from
+    34 (3 critical) to 0.
+- Refactored dead code and shims without altering DB migrations or user-data
+  compatibility: removed unused Tauri commands (`scan_local_work_downloads`,
+  `get_job`, `get_job_logs`) and DTOs, merged `dm-audit`'s split
+  `operation_name`/`legacy_operation` allowlist (and added missing
+  `list_name_languages` discovered during native startup inspection), removed
+  unused frontend components (`SidebarNav`, `WorkspaceHeader`, `AuditLogList`,
+  `JobList`), eliminated the `ui/Button.svelte` wrapper shim in favor of direct
+  `workspace/Button.svelte` calls, removed obsolete 3.5.0 redesign prototype
+  files under `src/stories/redesign/` (keeping `fixtures/library-preview.ts`
+  for `ProductionAppStory`), and pruned unused utility exports.
+- Validation: `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings`,
+  `cargo test --locked --workspace` (223 passed), `cargo audit` (0 vulns),
+  `pnpm audit` (0 vulns), `pnpm check` (0 errors), `pnpm test` (19 passed),
+  `pnpm build`, `pnpm build-storybook`, `pnpm tauri build --debug --no-bundle`,
+  and `git diff --check` all passed.
+- Visual/behavioral verification: launched native `target/debug/dlsite-manager`
+  against an isolated temporary `HOME` profile (confirmed SQLite DB creation,
+  migrations, and all startup IPC calls succeeded in diagnostic logs; macOS
+  screen was locked so native window capture was unavailable), and exercised the
+  real `App / Production workspace` route in Orca's embedded browser across
+  Library, BulkDownloadDialog, Downloads, Activity, Accounts, and Settings
+  (Storage / About & updates) with 0 console errors and 7 verified screenshots.
