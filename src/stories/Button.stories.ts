@@ -8,12 +8,12 @@ const meta = {
   args: {
     label: "Sync library",
     variant: "primary",
-    size: "normal",
+    tone: "normal",
     disabled: false,
   },
   argTypes: {
-    variant: { control: "select", options: ["primary", "secondary", "danger"] },
-    size: { control: "select", options: ["normal", "small"] },
+    variant: { control: "select", options: ["primary", "secondary", "text"] },
+    tone: { control: "select", options: ["normal", "muted", "error"] },
   },
 } satisfies Meta<typeof ButtonStory>;
 
@@ -27,11 +27,11 @@ export const Secondary: Story = {
 };
 
 export const Danger: Story = {
-  args: { label: "Delete local files", variant: "danger" },
+  args: { label: "Delete local files", variant: "secondary", tone: "error" },
 };
 
-export const Compact: Story = {
-  args: { label: "Copy ID", variant: "secondary", size: "small" },
+export const Text: Story = {
+  args: { label: "Copy ID", variant: "text" },
 };
 
 export const Disabled: Story = {

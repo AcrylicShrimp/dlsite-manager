@@ -1,6 +1,6 @@
 <script lang="ts">
   import { onMount, untrack } from "svelte";
-  import UiButton from "#lib/components/ui/Button.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
   import {
     diagnosticRuns,
     exportDiagnostics,
@@ -101,14 +101,14 @@
 <section class="diagnostics" aria-label="Diagnostics">
   <div class="actions">
     <strong>Diagnostics</strong>
-    <UiButton size="small" disabled={busy} onclick={save}
-      >Export diagnostics</UiButton
+    <Button variant="primary" class="dm:max-[620px]:w-full" disabled={busy} onclick={save}
+      >Export diagnostics</Button
     >
-    <UiButton size="small" variant="secondary" onclick={copy}
-      >Copy support summary</UiButton
+    <Button variant="secondary" class="dm:max-[620px]:w-full" onclick={copy}
+      >Copy support summary</Button
     >
-    <UiButton size="small" variant="secondary" onclick={refresh}
-      >Refresh</UiButton
+    <Button variant="secondary" class="dm:max-[620px]:w-full" onclick={refresh}
+      >Refresh</Button
     >
   </div>
   {#if health}<p role="status">{health}</p>{/if}
@@ -144,8 +144,8 @@
         2,
       )}</pre>{/if}
   {#if status}<p role="status">{status}</p>{/if}
-  {#if savedPath}<UiButton size="small" variant="secondary" onclick={copyPath}
-      >Copy saved path</UiButton
+  {#if savedPath}<Button variant="secondary" class="dm:max-[620px]:w-full" onclick={copyPath}
+      >Copy saved path</Button
     >{/if}
   {#if summary}<textarea
       aria-label="Support summary"

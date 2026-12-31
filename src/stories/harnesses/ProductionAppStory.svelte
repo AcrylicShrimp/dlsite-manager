@@ -9,7 +9,7 @@
     queryProducts,
     facetsFor,
     type PreviewProduct,
-  } from "../redesign/library-preview";
+  } from "../fixtures/library-preview";
   import { DEFAULT_LANGUAGE_PRIORITY } from "#lib/model/constants";
   import { isActiveJob } from "#lib/utils/jobs";
   import type {

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import UiButton from "#lib/components/ui/Button.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
 
   let {
     phase = "idle",
@@ -37,9 +37,9 @@
       <p class="update-status" aria-live="polite">{message}</p>
     {/if}
   </div>
-  <UiButton size="small" disabled={busy} onclick={onCheck}>
+  <Button variant="primary" class="dm:max-[620px]:w-full" disabled={busy} onclick={onCheck}>
     {buttonLabel}
-  </UiButton>
+  </Button>
 </section>
 
 <style>

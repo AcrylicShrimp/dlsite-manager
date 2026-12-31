@@ -18,6 +18,7 @@ let windowStart = 0;
 // Fixed vocabulary: never retain messages, arguments, rejection objects, or DOM values.
 const allowedCommands = new Set([
   "get_settings",
+  "list_name_languages",
   "save_settings",
   "list_accounts",
   "save_account",

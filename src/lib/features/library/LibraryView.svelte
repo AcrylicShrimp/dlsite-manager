@@ -1,5 +1,5 @@
 <script lang="ts">
-  import UiButton from "#lib/components/ui/Button.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
   import type {
     Account,
     Product,
@@ -169,10 +169,9 @@
         {onCycleCustomTag}
       />
       <div class="dm:flex dm:justify-end">
-        <UiButton
+        <Button
           variant="secondary"
-          responsiveWidth="auto"
-          onclick={showResults}>Show results ↓</UiButton
+          onclick={showResults}>Show results ↓</Button
         >
       </div>
     </div>
@@ -199,25 +198,21 @@
       role="navigation"
       aria-label="Library pages"
     >
-      <UiButton
-        size="small"
+      <Button
         variant="secondary"
-        responsiveWidth="auto"
         disabled={previousDisabled}
         onclick={onPreviousPage}
       >
         Previous
-      </UiButton>
+      </Button>
       <span>{pageLabel}</span>
-      <UiButton
-        size="small"
+      <Button
         variant="secondary"
-        responsiveWidth="auto"
         disabled={nextDisabled}
         onclick={onNextPage}
       >
         Next
-      </UiButton>
+      </Button>
     </div>
   </div>
 

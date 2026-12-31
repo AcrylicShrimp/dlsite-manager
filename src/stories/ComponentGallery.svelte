@@ -1,6 +1,6 @@
 <script lang="ts">
   import Field from "#lib/components/ui/Field.svelte";
-  import UiButton from "#lib/components/ui/Button.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
   import TextInput from "#lib/components/ui/TextInput.svelte";
 
   let libraryRoot = $state("");
@@ -45,11 +45,11 @@
       <span>Primary, secondary, destructive, compact, and disabled states.</span>
     </div>
     <div class="action-row">
-      <UiButton>Sync library</UiButton>
-      <UiButton variant="secondary">Reload</UiButton>
-      <UiButton variant="danger">Delete local files</UiButton>
-      <UiButton size="small" variant="secondary">Copy ID</UiButton>
-      <UiButton disabled>Downloading</UiButton>
+      <Button variant="primary">Sync library</Button>
+      <Button variant="secondary">Reload</Button>
+      <Button variant="secondary" tone="error">Delete local files</Button>
+      <Button variant="text">Copy ID</Button>
+      <Button variant="primary" disabled>Downloading</Button>
     </div>
   </section>
 

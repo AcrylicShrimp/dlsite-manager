@@ -1,17 +1,17 @@
 <script lang="ts">
-  import UiButton from "#lib/components/ui/Button.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
 
   let {
     label = "Continue",
     variant = "primary",
-    size = "normal",
+    tone = "normal",
     disabled = false,
   }: {
     label?: string;
-    variant?: "primary" | "secondary" | "danger";
-    size?: "normal" | "small";
+    variant?: "primary" | "secondary" | "text";
+    tone?: "normal" | "muted" | "error";
     disabled?: boolean;
   } = $props();
 </script>
 
-<UiButton {variant} {size} {disabled}>{label}</UiButton>
+<Button {variant} {tone} {disabled}>{label}</Button>

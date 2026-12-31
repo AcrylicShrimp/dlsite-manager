@@ -5,7 +5,7 @@ import type {
   BulkSucceededWork,
   JobSnapshot,
 } from "#lib/model/types";
-import { formatBytes, shortDate } from "#lib/utils/format";
+import { formatBytes } from "#lib/utils/format";
 
 export function upsertJob(currentJobs: JobSnapshot[], job: JobSnapshot) {
   const index = currentJobs.findIndex((item) => item.id === job.id);
@@ -162,7 +162,7 @@ export function activeJobDetail(job: JobSnapshot) {
   return null;
 }
 
-export function activeWorkDownloadDetail(job: JobSnapshot) {
+function activeWorkDownloadDetail(job: JobSnapshot) {
   if (job.status === "queued") {
     return "Waiting to start";
   }
@@ -186,7 +186,7 @@ export function activeWorkDownloadDetail(job: JobSnapshot) {
   }
 }
 
-export function activeBulkDownloadDetail(job: JobSnapshot) {
+function activeBulkDownloadDetail(job: JobSnapshot) {
   if (job.status === "queued") {
     return "Waiting to start";
   }
@@ -201,36 +201,6 @@ export function activeBulkDownloadDetail(job: JobSnapshot) {
   }
 
   return "Preparing bulk download";
-}
-
-export function downloadQueueSubtitle(job: JobSnapshot) {
-  if (job.kind === "workDownload") {
-    const workId = jobWorkId(job) ?? jobOutputString(job, "workId");
-    return workId ? `Single work ${workId}` : "Single work download";
-  }
-
-  const skippedDownloaded =
-    jobOutputNumber(job, "skippedDownloadedCount") ?? metadataNumber(job, "skippedDownloadedCount");
-  const skippedQueued =
-    jobOutputNumber(job, "skippedQueuedCount") ?? metadataNumber(job, "skippedQueuedCount");
-  const parts = [
-    typeof skippedDownloaded === "number" ? `${skippedDownloaded} already downloaded` : null,
-    typeof skippedQueued === "number" ? `${skippedQueued} already queued` : null,
-  ].filter((part): part is string => part !== null);
-
-  return parts.length > 0 ? parts.join(", ") : "Current Library filters";
-}
-
-export function downloadQueueKindLabel(job: JobSnapshot) {
-  if (job.kind === "bulkWorkDownload") {
-    return "Bulk";
-  }
-
-  return "Work";
-}
-
-export function downloadQueueTime(job: JobSnapshot) {
-  return shortDate(job.finishedAt ?? job.startedAt ?? job.createdAt);
 }
 
 export function downloadQueueProgressPercent(job: JobSnapshot) {
@@ -254,11 +224,6 @@ export function jobOutputString(job: JobSnapshot, key: string) {
   return typeof value === "string" ? value : null;
 }
 
-export function jobOutputBoolean(job: JobSnapshot, key: string) {
-  const value = job.output?.[key];
-  return typeof value === "boolean" ? value : false;
-}
-
 export function jobOutputNumber(job: JobSnapshot, key: string) {
   const value = job.output?.[key];
   return typeof value === "number" ? value : null;
@@ -273,7 +238,7 @@ export function bulkDownloadResult(job: JobSnapshot) {
   };
 }
 
-export function parseBulkSucceededWorks(value: unknown): BulkSucceededWork[] {
+function parseBulkSucceededWorks(value: unknown): BulkSucceededWork[] {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -297,7 +262,7 @@ export function parseBulkSucceededWorks(value: unknown): BulkSucceededWork[] {
     .filter((item): item is BulkSucceededWork => item !== null);
 }
 
-export function parseBulkFailedWorks(value: unknown): BulkFailedWork[] {
+function parseBulkFailedWorks(value: unknown): BulkFailedWork[] {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -319,13 +284,13 @@ export function parseBulkFailedWorks(value: unknown): BulkFailedWork[] {
     .filter((item): item is BulkFailedWork => item !== null);
 }
 
-export function recordValue(value: unknown): Record<string, unknown> | null {
+function recordValue(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : null;
 }
 
-export function downloadJobProgressLabel(job: JobSnapshot) {
+function downloadJobProgressLabel(job: JobSnapshot) {
   if (job.progress?.unit !== "bytes") {
     return "Downloading";
   }
@@ -340,7 +305,7 @@ export function downloadJobProgressLabel(job: JobSnapshot) {
   return "Downloading";
 }
 
-export function downloadProgressDetail(job: JobSnapshot) {
+function downloadProgressDetail(job: JobSnapshot) {
   if (job.progress?.unit !== "bytes") {
     return "Downloading files";
   }
@@ -355,7 +320,7 @@ export function downloadProgressDetail(job: JobSnapshot) {
   return `${formatBytes(current)} downloaded`;
 }
 
-export function bulkDownloadJobProgressLabel(job: JobSnapshot) {
+function bulkDownloadJobProgressLabel(job: JobSnapshot) {
   if (job.progress?.unit !== "items") {
     return "Downloading results";
   }
@@ -370,7 +335,7 @@ export function bulkDownloadJobProgressLabel(job: JobSnapshot) {
   return "Downloading results";
 }
 
-export function bulkDownloadPlanningJobProgressLabel(job: JobSnapshot) {
+function bulkDownloadPlanningJobProgressLabel(job: JobSnapshot) {
   if (job.progress?.unit !== "items") {
     return "Planning";
   }

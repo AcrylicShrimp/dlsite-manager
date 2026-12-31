@@ -2,7 +2,6 @@
   import PageHeader from "#lib/components/workspace/PageHeader.svelte";
   import FormActions from "#lib/components/workspace/FormActions.svelte";
   import Button from "#lib/components/workspace/Button.svelte";
-  import UiButton from "#lib/components/ui/Button.svelte";
   import Choices from "#lib/components/workspace/ChoiceGroup.svelte";
   import Mark from "#lib/components/workspace/AppMark.svelte";
   import Disclosure from "#lib/components/workspace/Disclosure.svelte";
@@ -96,11 +95,10 @@
               bind:value={libraryRoot}
             />
           </div>
-          <UiButton
+          <Button
             variant="secondary"
-            responsiveWidth="auto"
             disabled={busy}
-            onclick={() => onChooseDirectory("library")}>Browse</UiButton
+            onclick={() => onChooseDirectory("library")}>Browse</Button
           >
         </div></Field
       >
@@ -113,11 +111,10 @@
               bind:value={downloadRoot}
             />
           </div>
-          <UiButton
+          <Button
             variant="secondary"
-            responsiveWidth="auto"
             disabled={busy}
-            onclick={() => onChooseDirectory("download")}>Browse</UiButton
+            onclick={() => onChooseDirectory("download")}>Browse</Button
           >
         </div>
         <div>
@@ -232,8 +229,8 @@
       <div
         class="dm:mb-5 dm:flex dm:flex-wrap dm:items-center dm:gap-3 dm:border-0 dm:border-t dm:border-solid dm:border-draft-line dm:pt-4"
       >
-        <UiButton variant="secondary" onclick={onOpenGitHub}>GitHub ↗</UiButton
-        ><UiButton variant="secondary" onclick={onOpenDlsite}>DLsite ↗</UiButton
+        <Button variant="secondary" class="dm:max-[620px]:w-full" onclick={onOpenGitHub}>GitHub ↗</Button
+        ><Button variant="secondary" class="dm:max-[620px]:w-full" onclick={onOpenDlsite}>DLsite ↗</Button
         ><span class="dm:text-xs dm:text-draft-dim">MIT License</span>
       </div>
       <Disclosure title="Application details"

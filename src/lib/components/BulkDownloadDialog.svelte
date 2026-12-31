@@ -1,6 +1,6 @@
 <script lang="ts">
   import Modal from "#lib/components/workspace/Modal.svelte";
-  import UiButton from "#lib/components/ui/Button.svelte";
+  import Button from "#lib/components/workspace/Button.svelte";
   import type { BulkDownloadDialog } from "#lib/model/types";
   import { bulkDownloadExpectedBytesLabel } from "#lib/utils/format";
 
@@ -59,12 +59,12 @@
 
     <div class="actions" class:notice={dialog.kind === "notice"}>
       {#if dialog.kind === "notice"}
-        <UiButton onclick={() => onClose?.(false)}>Close</UiButton>
+        <Button variant="primary" class="dm:max-[620px]:w-full" onclick={() => onClose?.(false)}>Close</Button>
       {:else}
-        <UiButton variant="secondary" onclick={() => onClose?.(false)}
-          >Cancel</UiButton
+        <Button variant="secondary" class="dm:max-[620px]:w-full" onclick={() => onClose?.(false)}
+          >Cancel</Button
         >
-        <UiButton onclick={() => onClose?.(true)}>Start Download</UiButton>
+        <Button variant="primary" class="dm:max-[620px]:w-full" onclick={() => onClose?.(true)}>Start Download</Button>
       {/if}
     </div>
   </Modal>

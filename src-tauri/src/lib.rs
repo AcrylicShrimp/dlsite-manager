@@ -1,8 +1,6 @@
 use dm_audit::{AuditEvent, AuditLogger};
 use dm_credentials::{CredentialStore, LocalCredentialStore};
-use dm_jobs::{
-    JobContext, JobEventKind, JobFailure, JobId, JobLogPage, JobManager, JobMetadata, JobProgress,
-};
+use dm_jobs::{JobContext, JobEventKind, JobFailure, JobId, JobManager, JobMetadata, JobProgress};
 use dm_library::{
     AccountRemovalReport, AccountSyncRequest, BulkWorkDownloadPreview,
     BulkWorkDownloadPreviewProgress, BulkWorkDownloadPreviewProgressSink,
@@ -1746,108 +1744,8 @@ async fn mark_work_downloaded(
 }
 
 #[tauri::command]
-async fn scan_local_work_downloads(
-    state: State<'_, AppState>,
-) -> Result<LocalWorkImportReportDto, String> {
-    let diagnostic_operation = state.audit.operation("scan_local_work_downloads");
-    diagnostic_operation
-        .command(async {
-            let settings = match state.storage.app_settings().await {
-                Ok(settings) => settings,
-                Err(error) => {
-                    let message = command_error(error);
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::failed("work.local.scan", "Failed to load settings")
-                            .with_error(Some("storage"), message.clone()),
-                    )
-                    .await;
-                    return Err(message);
-                }
-            };
-            let library_root = match required_library_root(&settings) {
-                Ok(root) => root,
-                Err(error) => {
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::failed("work.local.scan", "Failed to resolve library folder")
-                            .with_error(Some("settings"), error.clone()),
-                    )
-                    .await;
-                    return Err(error);
-                }
-            };
-            let metadata_source =
-                match dm_api::DlsiteClient::new(dm_api::DlsiteClientConfig::default()) {
-                    Ok(client) => DlsitePublicMetadataSource::new(client),
-                    Err(error) => {
-                        let message = command_error(error);
-                        record_audit(
-                            &state.audit,
-                            AuditEvent::failed(
-                                "work.local.scan",
-                                "Failed to prepare DLsite product metadata lookup",
-                            )
-                            .with_error(Some("api_client"), message.clone()),
-                        )
-                        .await;
-                        return Err(message);
-                    }
-                };
-
-            match state
-                .library
-                .import_local_work_downloads_with_metadata_source(
-                    LocalWorkImportRequest::new(&library_root),
-                    &metadata_source,
-                )
-                .await
-            {
-                Ok(report) => {
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::succeeded("work.local.scan", "Scanned local work folders")
-                            .with_details(local_work_import_report_details(&report)),
-                    )
-                    .await;
-                    Ok(LocalWorkImportReportDto::from(report))
-                }
-                Err(error) => {
-                    let message = command_error(error);
-                    record_audit(
-                        &state.audit,
-                        AuditEvent::failed("work.local.scan", "Failed to scan local work folders")
-                            .with_error(Some("library"), message.clone()),
-                    )
-                    .await;
-                    Err(message)
-                }
-            }
-        })
-        .await
-}
-
-#[tauri::command]
 async fn list_jobs(state: State<'_, AppState>) -> Result<Vec<dm_jobs::JobSnapshot>, String> {
     Ok(state.jobs.list_jobs())
-}
-
-#[tauri::command]
-async fn get_job(
-    state: State<'_, AppState>,
-    request: JobIdRequest,
-) -> Result<dm_jobs::JobSnapshot, String> {
-    let diagnostic_operation = state.audit.operation("get_job");
-    diagnostic_operation
-        .command(async {
-            let job_id = normalize_required_id(request.job_id)?;
-
-            state
-                .jobs
-                .get_job(&JobId::from(job_id))
-                .ok_or_else(|| "job not found".to_owned())
-        })
-        .await
 }
 
 #[tauri::command]
@@ -1863,24 +1761,6 @@ async fn cancel_job(
             state
                 .jobs
                 .cancel_job(&JobId::from(job_id))
-                .map_err(command_error)
-        })
-        .await
-}
-
-#[tauri::command]
-async fn get_job_logs(
-    state: State<'_, AppState>,
-    request: JobLogsRequest,
-) -> Result<JobLogPage, String> {
-    let diagnostic_operation = state.audit.operation("get_job_logs");
-    diagnostic_operation
-        .command(async {
-            let job_id = normalize_required_id(request.job_id)?;
-
-            state
-                .jobs
-                .job_logs(&JobId::from(job_id), request.after_sequence, request.limit)
                 .map_err(command_error)
         })
         .await
@@ -2518,62 +2398,6 @@ impl From<WorkDownloadStatus> for WorkDownloadStatusDto {
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct LocalWorkImportReportDto {
-    recovery_errors: Vec<String>,
-    scanned_directories: usize,
-    imported_count: usize,
-    skipped_no_id: usize,
-    skipped_ambiguous: usize,
-    skipped_non_utf8: usize,
-    skipped_existing: usize,
-    metadata_candidate_count: usize,
-    metadata_updated_count: usize,
-    metadata_missing_count: usize,
-    metadata_error: Option<String>,
-    imported_works: Vec<LocalWorkImportItemDto>,
-}
-
-impl From<LocalWorkImportReport> for LocalWorkImportReportDto {
-    fn from(report: LocalWorkImportReport) -> Self {
-        Self {
-            recovery_errors: report.recovery_errors,
-            scanned_directories: report.scanned_directories,
-            imported_count: report.imported_count,
-            skipped_no_id: report.skipped_no_id,
-            skipped_ambiguous: report.skipped_ambiguous,
-            skipped_non_utf8: report.skipped_non_utf8,
-            skipped_existing: report.skipped_existing,
-            metadata_candidate_count: report.metadata_candidate_count,
-            metadata_updated_count: report.metadata_updated_count,
-            metadata_missing_count: report.metadata_missing_count,
-            metadata_error: report.metadata_error,
-            imported_works: report
-                .imported_works
-                .into_iter()
-                .map(LocalWorkImportItemDto::from)
-                .collect(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-struct LocalWorkImportItemDto {
-    work_id: String,
-    local_path: String,
-}
-
-impl From<dm_library::LocalWorkImportItem> for LocalWorkImportItemDto {
-    fn from(item: dm_library::LocalWorkImportItem) -> Self {
-        Self {
-            work_id: item.work_id,
-            local_path: item.local_path.to_string_lossy().into_owned(),
-        }
-    }
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
 struct ProductCreditGroupDto {
     kind: String,
     label: String,
@@ -2764,14 +2588,6 @@ struct StartJobResponse {
 #[serde(rename_all = "camelCase")]
 struct JobIdRequest {
     job_id: String,
-}
-
-#[derive(Debug, Clone, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct JobLogsRequest {
-    job_id: String,
-    after_sequence: Option<u64>,
-    limit: Option<usize>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -3716,11 +3532,8 @@ pub fn run() {
                 open_work_download,
                 delete_work_download,
                 mark_work_downloaded,
-                scan_local_work_downloads,
                 list_jobs,
-                get_job,
                 cancel_job,
-                get_job_logs,
                 clear_finished_jobs,
                 list_audit_events,
                 get_audit_log_dir,

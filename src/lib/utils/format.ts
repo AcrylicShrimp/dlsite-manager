@@ -1,6 +1,5 @@
 import type {
   BulkWorkDownloadPreview,
-  ProductTextValue,
   WorkDownloadStatus,
 } from "#lib/model/types";
 
@@ -28,35 +27,6 @@ export function formatBytes(value: number) {
 
   const precision = unitIndex === 0 || size >= 100 ? 0 : size >= 10 ? 1 : 2;
   return `${size.toFixed(precision)} ${units[unitIndex]}`;
-}
-
-export function textVariantsLabel(values: ProductTextValue[]) {
-  return values.map((item) => `${languageLabel(item.language)}: ${item.value}`).join("\n");
-}
-
-export function languageLabel(value: string) {
-  switch (value) {
-    case "en_US":
-      return "English";
-    case "ja_JP":
-      return "Japanese";
-    case "ko_KR":
-      return "Korean";
-    case "zh_CN":
-      return "Chinese";
-    case "zh_TW":
-      return "Taiwanese";
-    default:
-      return value;
-  }
-}
-
-export function detailValue(value: string | number | null | undefined) {
-  if (value === null || value === undefined || value === "") {
-    return "-";
-  }
-
-  return String(value);
 }
 
 export function detailDate(value: string | null) {
