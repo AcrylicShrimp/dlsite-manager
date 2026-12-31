@@ -1614,3 +1614,13 @@
   (223 passed, 0 failed), `cargo clippy --locked --workspace --all-targets --
   -D warnings`, and `git diff --check` passed. Native Windows proxy/firewall
   reproduction remains unperformed; awaiting reporter environment details.
+- Issue #54 root cause confirmed: the reporter's ISP (XL Axiata) intercepts
+  plain DNS and returns a block-page address for play.dlsite.com. Added
+  crates/dm-api/src/dns.rs: a reqwest Resolve implementation that queries
+  DNS-over-HTTPS JSON endpoints by IP literal (1.1.1.1, then 8.8.8.8;
+  1.5s per-query timeout, 5-minute cache) and falls back to system DNS when
+  DoH is unreachable. Wired into the dm-api client and dm-library cover
+  fetch; proxied requests still resolve at the proxy. Live check returned
+  Cloudflare addresses (104.18.14.9/15.9) in about 0.1s.
+- Validation: cargo fmt --all --check, cargo test --locked --workspace,
+  and cargo clippy --locked --workspace --all-targets -- -D warnings passed.
